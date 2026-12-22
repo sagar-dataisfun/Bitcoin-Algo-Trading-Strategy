@@ -32,7 +32,7 @@ class Settings:
         if not (1 <= self.capital <= 1e9 and 0 < self.allocation <= 1 and
                 0 < self.stop < 1 and 0 < self.target <= 1 and
                 0 <= self.fee <= .05 and 0 <= self.slippage <= .05 and
-                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook","breakout","recovery","guarded","adaptive")):
+                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook","breakout","recovery","guarded","adaptive","pulse")):
             raise ValueError("Settings outside supported bounds")
 
 def ema(values, period):
@@ -71,10 +71,47 @@ def indicators(candles):
                 bollinger_upper=mean+2*std,bollinger_lower=mean-2*std,
                 atr=statistics.mean(tr),volume_ratio=candles[-1].volume/avgvol if avgvol else 0)
 
-def signal(candles, strategy="trend", settings=None):
+def signal(candles, strategy="trend", settings=None, book=None):
     i = indicators(candles)
     if not i: return "HOLD", {}
     p = candles[-1].close
+    if strategy=="pulse":
+        cfg=settings or Settings(strategy="pulse")
+        closes=[c.close for c in candles]
+        trend=i["ema12"]>i["ema26"]
+        step=candles[-1].time-candles[-2].time
+        grouped=[b.close for b in candles if step>0 and (b.time+step)%(3*step)==0]
+        higher=len(grouped)>=20 and ema(grouped,9)[-1]>ema(grouped,20)[-1]
+        momentum=i["macd"]>i["macd_signal"]
+        rising=p>closes[-2]
+        breakout=p>max(c.high for c in candles[-13:-1]) and i["volume_ratio"]>=1
+        rebound=closes[-2]<i["bollinger_lower"]<=p
+        pullback=trend and min(c.low for c in candles[-4:])<=i["ema12"]<p
+        regime="Breakout" if breakout else "Band recovery" if rebound else "Trend pullback" if pullback else "Waiting"
+        atr=i["atr"]/p
+        spread=0
+        share=None
+        if book and book.get("bids") and book.get("asks"):
+            bid=sum(q for _,q in book["bids"])
+            ask=sum(q for _,q in book["asks"])
+            share=bid/(bid+ask)
+            spread=book["asks"][0][0]/book["bids"][0][0]-1
+        friction=(1+cfg.fee)*(1+cfg.slippage)/((1-cfg.fee)*(1-cfg.slippage))-1+spread
+        target=min(cfg.target,max(3*atr,2*friction))
+        recent=(max(c.high for c in candles[-12:])-min(c.low for c in candles[-12:]))/p
+        cost_ok=recent>1.5*friction and target>friction and spread<=.001
+        factors=[("EMA trend",20,trend),("RSI",15,35<=i["rsi"]<=73),
+                 ("MACD",15,momentum),("Volume",15,i["volume_ratio"]>=1),
+                 ("Bid depth",15,share is not None and share>=.52),
+                 ("ATR",10,atr>=friction/3),("3× interval EMA",10,higher)]
+        score=sum(weight for _,weight,ok in factors if ok)
+        trigger=rising and (breakout or rebound or pullback)
+        sell=p<i["ema26"] and not momentum
+        i.update(score=score,regime=regime,factors=factors,trigger_ok=trigger,
+                 cost_ok=cost_ok,friction=friction,book_share=share,exit_now=sell,
+                 suggested_stop=min(cfg.stop,max(.002,1.8*atr,friction)),
+                 suggested_target=target)
+        return ("SELL" if sell else "BUY" if trigger and cost_ok and score>=65 else "HOLD"),i
     if strategy=="adaptive":
         cfg=settings or Settings(strategy="adaptive")
         closes=[b.close for b in candles]
@@ -158,7 +195,7 @@ class Portfolio:
     def entry_budget(self,eq,stop_override=None):
         s,c=self.state,self.settings
         budget=min(s["cash"],eq*c.allocation)
-        if c.strategy in ("guarded","adaptive"):
+        if c.strategy in ("guarded","adaptive","pulse"):
             # Aim to spend at most 20% of remaining drawdown room at the stop.
             room=max(0,eq-s["peak"]*(1-c.drawdown))
             budget=min(budget,.2*room/((stop_override or c.stop)+2*(c.fee+c.slippage)))
@@ -180,6 +217,13 @@ class Portfolio:
             elif price <= stop: reason="Stop loss"
             elif price >= target: reason="Take profit"
             elif decision=="SELL": reason="Strategy exit"
+            elif c.strategy=="pulse" and parameters and parameters.get("atr"):
+                # Ratchet only on completed signals. Never widen a stop.
+                high=max(s.get("peak_trade",s["entry"]),price)
+                s["peak_trade"]=high
+                if high>s["entry"]*(1+1.5*parameters["friction"]):
+                    trail=min(price*.9999,high-2*parameters["atr"])
+                    s["stop_frac"]=min(s["stop_frac"],1-trail/s["entry"])
         if reason:
             fill=price*(1-c.slippage)
             qty=s["qty"]
@@ -193,8 +237,8 @@ class Portfolio:
             s["trades"].append(dict(time=time,side="SELL",price=fill,qty=qty,fee=fee,pnl=pnl,reason=reason))
         elif (allow_entry and not s["qty"] and not s["halted"] and decision=="BUY"
               and s["last_buy_bar"]!=bar):
-            stop=min(c.stop,parameters["suggested_stop"]) if parameters and c.strategy=="adaptive" else c.stop
-            target=min(c.target,parameters["suggested_target"]) if parameters and c.strategy=="adaptive" else c.target
+            stop=min(c.stop,parameters["suggested_stop"]) if parameters and c.strategy in ("adaptive","pulse") else c.stop
+            target=min(c.target,parameters["suggested_target"]) if parameters and c.strategy in ("adaptive","pulse") else c.target
             budget=self.entry_budget(eq,stop)
             if budget>=1:
                 fill=price*(1+c.slippage)
@@ -202,10 +246,11 @@ class Portfolio:
                 qty=gross/fill
                 fee=gross*c.fee
                 s["cash"]-=budget
-                s.update(qty=qty,entry=fill,cost=budget,last_buy_bar=bar,stop_frac=stop,target_frac=target)
+                s.update(peak_trade=fill,qty=qty,entry=fill,cost=budget,last_buy_bar=bar,stop_frac=stop,target_frac=target)
                 s["trades"].append(dict(time=time,side="BUY",price=fill,qty=qty,fee=fee,pnl=None,reason="Strategy entry"))
         eq=self.equity(price)
         s["peak"]=max(s["peak"],eq)
+        s["worst_dd"]=max(s.get("worst_dd",0),1-eq/s["peak"])
         s["equity"].append(dict(time=time,value=eq))
         return eq
     def summary(self):
@@ -213,7 +258,7 @@ class Portfolio:
         eq=self.equity(s["last_price"] or 0.)
         sells=[t for t in s["trades"] if t["side"]=="SELL"]
         peak=self.settings.capital
-        dd=0
+        dd=s.get("worst_dd",0)
         for point in s["equity"]:
             peak=max(peak,point["value"])
             dd=max(dd,1-point["value"]/peak)

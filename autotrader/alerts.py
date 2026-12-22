@@ -62,6 +62,7 @@ class Alerts:
 
     def minute(self, now):
         s = self.service
+        if s.settings.strategy=="pulse" and s.mode=="live": return None
         if not self.enabled or now < self.due:
             return None
         self.due = now + 60
@@ -124,7 +125,7 @@ class Alerts:
     def status(self):
         count = self.service.db.execute('SELECT COUNT(*) FROM telegram WHERE dest=?', (self.dest,)).fetchone()[0]
         return dict(enabled=self.enabled, chat_id=self.chat if self.enabled else None, verified=self.verified, token_present=bool(self.token),
-                    persistent=self.persistent, pending=count, last=self.last, interval_seconds=60)
+                    persistent=self.persistent, pending=count, last=self.last, interval_seconds=300 if self.service.settings.strategy=="pulse" else 60)
 
     def deliver(self):
         s = self.service

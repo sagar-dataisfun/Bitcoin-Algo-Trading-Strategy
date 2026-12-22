@@ -70,6 +70,7 @@ class Followers:
             with self.s.lock:
                 events=self.s.db.execute('SELECT id,body FROM published WHERE id>? ORDER BY id LIMIT 10',(cursor,)).fetchall()
             due=time.monotonic()>=self.next_report.get(chat,0)
+            if self.s.settings.strategy=="pulse" and self.s.mode=="live" and chat in self.next_report and self.next_report[chat]>0: due=False
             if not events and not due: continue
             body='\n\n'.join([b for _,b in events]+([self.snapshot()] if due else []))
             try:

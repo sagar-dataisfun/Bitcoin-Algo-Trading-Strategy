@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from engine import Portfolio, Settings, signal, backtest, iso, mark_bar
 from research import load_csv, DEFAULT_CSV
 import market, alerts, followers
+from checkpoint import Checkpoint
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT=Path(__file__).resolve().parent
@@ -14,6 +15,12 @@ ROOT=Path(__file__).resolve().parent
 def explain(strategy,i,close):
     def check(label,a,b):
         return dict(label=label,passed=a>b,values=f"{a:,.2f} > {b:,.2f}")
+    if strategy=="pulse" and i:
+        return [dict(label=label,passed=ok,values=f"{weight if ok else 0}/{weight} pts")
+                for label,weight,ok in i["factors"]]+[
+                dict(label="Setup",passed=i["trigger_ok"],values=i["regime"]),
+                dict(label="Range and spread",passed=i["cost_ok"],values=f"Cost hurdle {100*i['friction']:.3f}%"),
+                dict(label="Score ≥ 65",passed=i["score"]>=65,values=str(i["score"]))]
     if strategy=="adaptive":
         return [dict(label="EMA 12 / 26 / 50 trend",passed=i["trend_ok"],values="Aligned" if i["trend_ok"] else "Waiting"),
                 dict(label="MACD and RSI momentum",passed=i["momentum_ok"],values=f"RSI {i['rsi']:.2f}"),
@@ -49,6 +56,16 @@ class Service:
         self.db.execute("CREATE TABLE IF NOT EXISTS session_inr (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
         row=self.db.execute("SELECT data FROM session_inr WHERE id=1").fetchone()
         saved=json.loads(row[0]) if row else {}
+        host=os.getenv("PAPER_CHECKPOINT_HOST") if path!=":memory:" else None
+        self.remote=Checkpoint(host) if host else None
+        self.storage_error=False
+        if self.remote:
+            raw=self.remote.read()
+            if raw:
+                saved=json.loads(raw)
+        self.last_bar=saved.get("last_bar")
+        self.last_action=saved.get("last_action","Awaiting decision")
+        self.last_ind=saved.get("last_ind",{})
         self.history=[]
         self.history_error=None
         try:
@@ -58,7 +75,9 @@ class Service:
         except Exception as e:
             self.history=[]
             self.history_error=str(e)[:200]
-        self.settings=Settings(**saved.get("settings",{"strategy":"notebook","capital":100000}))
+        boot=bool(self.remote and os.getenv("PAPER_FIVE_MINUTE")=="1")
+        defaults={"strategy":"pulse" if boot else "notebook","capital":100000,"drawdown":.01 if boot else .1}
+        self.settings=Settings(**saved.get("settings",defaults))
         self.portfolio=Portfolio(self.settings,saved.get("portfolio"))
         self.mode=saved.get("mode","live")
         self.interval=saved.get("interval","4h" if self.mode=="history" else "5m")
@@ -82,7 +101,9 @@ class Service:
         self.followers=followers.Followers(self)
         self.stop_event=threading.Event()
         self.wake=threading.Event()
-        self.log("SYSTEM","Session loaded; trading stopped. Start runs paper trades only.")
+        self.running=bool(self.remote and self.mode=="live" and saved.get("running",boot and not saved)
+                          and not self.portfolio.state["halted"])
+        self.log("SYSTEM","Paper session resumed" if self.running else "Session loaded; trading stopped. Start runs paper trades only.")
         if self.history_error:
             self.log("ERROR","Repository CSV unavailable: "+self.history_error)
         self.preview()
@@ -118,10 +139,21 @@ class Service:
     def source(self):
         return {"live":"Kraken BTC/USDT live","demo":"Synthetic demo","history":"Repository historical replay"}[self.mode]
     def save(self):
+        if self.mode=="live":
+            self.portfolio.state["equity"]=self.portfolio.state["equity"][-500:]
         data=dict(settings=asdict(self.settings),portfolio=self.portfolio.state,
+                  running=self.running,last_bar=self.last_bar,last_action=self.last_action,last_ind=self.last_ind,
                   mode=self.mode,interval=self.interval,cursor=self.cursor,events=self.events)
         self.db.execute("INSERT OR REPLACE INTO session_inr VALUES (1,?)",(json.dumps(data,allow_nan=False),))
         self.db.commit()
+        if self.remote and not self.storage_error:
+            try:
+                self.remote.write(json.dumps(data,allow_nan=False))
+            except Exception:
+                self.storage_error=True
+                self.running=False
+                self.market_status="Checkpoint unavailable · paper trading stopped"
+                self.log("ERROR",self.market_status)
     def restore_ledger(self,payload):
         """Recover a complete, recent paper ledger onto a fresh stopped instance."""
         import math
@@ -133,7 +165,7 @@ class Service:
             if mode!="live" or interval not in market.INTERVALS or not payload.get("summary"):
                 raise ValueError("Only complete live paper snapshots are supported")
             trades=payload["trades"];eqs=payload["equity"];m=payload["summary"]
-            if len(trades)!=m["fills"] or len(trades)>100 or len(eqs)>500:
+            if len(trades)!=m["fills"] or len(trades)>10000 or len(eqs)>500:
                 raise ValueError("Incomplete snapshot")
             cash=cfg.capital;qty=entry=cost=0.;last_bar=None
             for t in trades:
@@ -162,9 +194,11 @@ class Service:
                        halted=bool(m["halted"]),last_buy_bar=last_bar,trades=trades,equity=eqs,last_price=price)
             if qty and m.get("stop_price") and m.get("target_price"):
                 state.update(stop_frac=1-m["stop_price"]/entry,target_frac=m["target_price"]/entry-1)
+            state["worst_dd"]=float(m.get("max_drawdown",0))/100
             candidate=Portfolio(cfg,state)
             if not math.isclose(candidate.summary()["equity"],m["equity"],abs_tol=.001):
                 raise ValueError("Equity reconciliation failed")
+            self.last_bar=None;self.last_ind={};self.last_action="Restored"
             self.settings=cfg;self.portfolio=candidate
             self.mode=mode;self.interval=interval;self.generation+=1
             self.log("SYSTEM",f"Restored {len(trades)} prior paper fills; balance and open position reconciled.")
@@ -181,6 +215,7 @@ class Service:
             if mode=="history" and not self.history:
                 raise ValueError("Repository dataset unavailable")
             settings=Settings(**payload.get("settings",{}))
+            self.last_bar=None;self.last_ind={};self.last_action="Awaiting decision"
             self.settings=settings
             self.portfolio=Portfolio(settings)
             self.mode,self.interval=mode,"4h" if mode=="history" else interval
@@ -200,6 +235,7 @@ class Service:
     def control(self,action):
         with self.lock:
             if action not in ("start","pause"): raise ValueError("Invalid action")
+            if action=="start" and self.storage_error: raise ValueError("Restart after checking storage")
             if action=="start" and self.portfolio.state["halted"]: raise ValueError("Drawdown halt: reset required")
             if action=="start" and self.mode=="history" and self.cursor>=len(self.history):
                 raise ValueError("Replay finished or unavailable: reset required")
@@ -245,7 +281,17 @@ class Service:
             bars=[market.convert(b,rate) for b in bars]
             price*=rate
             if mode=="history": next_bar=market.convert(next_bar,rate)
-            decision,ind=signal(bars,cfg.strategy,cfg) if cfg.strategy=="adaptive" else signal(bars,cfg.strategy)
+            pulse=cfg.strategy=="pulse" and mode=="live"
+            repeat=pulse and active and self.last_bar is not None and bars[-1].time<=self.last_bar
+            if repeat and self.last_ind:
+                decision,ind=self.last_ind["decision"],self.last_ind["ind"]
+            elif pulse:
+                book=self.depth()
+                if time.time()*1000-book.get("fetched",0)>15000: book=None
+                decision,ind=signal(bars,cfg.strategy,cfg,book)
+                if decision=="BUY" and ind["book_share"] is None: decision="HOLD"
+            else:
+                decision,ind=signal(bars,cfg.strategy,cfg) if cfg.strategy in ("adaptive","pulse") else signal(bars,cfg.strategy)
             with self.lock:
                 if gen!=self.generation or active!=self.running: return
                 self.fx=fx
@@ -257,9 +303,12 @@ class Service:
                 else:
                     self.log("DATA",f"{self.source()}: {price:,.2f} INR; latest completed candle {iso(bars[-1].time)}; {len(bars)} completed bars.")
                 if active:
-                    self.log("SIGNAL",f"{decision} | {cfg.strategy} | RSI {ind.get('rsi',0):.2f} | EMA12 {ind.get('ema12',0):,.2f} | EMA26 {ind.get('ema26',0):,.2f} | MACD {ind.get('macd',0):.2f} / signal {ind.get('macd_signal',0):.2f} | cloud {ind.get('cloud_bottom',0):,.2f}–{ind.get('cloud_top',0):,.2f}.")
+                    if pulse and not repeat:
+                        self.last_bar=bars[-1].time
+                        self.last_ind={"decision":decision,"ind":ind}
+                    if not repeat: self.log("SIGNAL",f"{decision} | {cfg.strategy} | RSI {ind.get('rsi',0):.2f} | EMA12 {ind.get('ema12',0):,.2f} | EMA26 {ind.get('ema26',0):,.2f} | MACD {ind.get('macd',0):.2f} / signal {ind.get('macd_signal',0):.2f} | cloud {ind.get('cloud_bottom',0):,.2f}–{ind.get('cloud_top',0):,.2f}.")
                     count=len(self.portfolio.state["trades"])
-                    self.portfolio.step(price,decision,bars[-1].time,now,parameters=ind)
+                    self.portfolio.step(price,"HOLD" if repeat else decision,bars[-1].time,now,parameters=None if repeat else ind)
                     if mode=="history":
                         mark_bar(self.portfolio,next_bar,bars[-1].time)
                         self.cursor+=1
@@ -268,18 +317,30 @@ class Service:
                     new_trades=self.portfolio.state["trades"][count:]
                     for t in new_trades:
                         t["candle_time"]=(snapshot.forming.time if mode=="live" else next_bar.time if mode=="history" else bars[-1].time)
+                        self.last_action=t["side"]+" · "+t["reason"]
                         body=alerts.message(t,mode,cfg.strategy)
                         self.alerts.enqueue(body)
                         self.followers.record(body)
                         self.log("TRADE",f"PAPER {t['side']} {t['qty']:.8f} BTC @ {t['price']:,.2f} INR — {t['reason']}; fee {t['fee']:.4f} INR.")
-                    if not new_trades:
+                    if not new_trades and not repeat:
                         state=self.portfolio.state
                         if decision=="HOLD": reason="Strategy signal HOLD; no entry or exit."
                         elif decision=="SELL" and not state["qty"]: reason="SELL signal but no BTC position to close; shorting disabled."
                         elif decision=="BUY" and state["qty"]: reason="BUY signal but a long position is already open."
                         elif decision=="BUY" and state["last_buy_bar"]==bars[-1].time: reason="Already evaluated an entry/exit on this candle."
                         else: reason="Risk or position-size constraints blocked a fill."
+                        if pulse and decision=="HOLD":
+                            reason=("Managing open position" if state["qty"] else
+                                    "Depth unavailable" if ind["book_share"] is None else
+                                    "Range or spread blocked entry" if not ind["cost_ok"] else
+                                    "Waiting for price setup" if not ind["trigger_ok"] else "Score below 65")
+                        self.last_action=reason
                         self.log("HOLD",reason+f" Cash {state['cash']:,.2f} INR; position {state['qty']:.8f} BTC.")
+                    if pulse and not repeat and not new_trades:
+                        report=(f"BTC/INR PAPER · {interval} · {decision} · ₹{price:,.2f}\n"
+                                f"{ind['regime']} · {ind['score']}/100 · {self.last_action}")
+                        self.alerts.enqueue(report)
+                        self.followers.record(report)
                 display_bars=bars[-99:]+[market.convert(snapshot.forming,rate)] if mode=="live" else bars[-100:]
                 self.candles=[dict(asdict(c),forming=(mode=="live" and c.time==snapshot.forming.time)) for c in display_bars]
                 self.decision,self.indicators=decision,ind
@@ -351,7 +412,11 @@ class Service:
         while not self.stop_event.is_set():
             self.wake.clear()
             self.tick()
-            self.wake.wait(5 if self.mode=="history" and self.running else 30)
+            delay=5 if self.mode=="history" and self.running else 30
+            if self.mode=="live" and self.running:
+                seconds=market.INTERVALS[self.interval]/1000
+                delay=min(delay,seconds-time.time()%seconds+1)
+            self.wake.wait(delay)
     def status(self):
         with self.lock:
             summary=self.portfolio.summary()
@@ -362,7 +427,8 @@ class Service:
             state=self.portfolio.state
             summary.update(entry_budget=self.portfolio.entry_budget(summary["equity"]),fills=len(state["trades"]),unrealized=summary["pnl"]-summary["realized"],
                            stop_price=self.portfolio.barriers()[0],target_price=self.portfolio.barriers()[1])
-            return dict(telegram=self.alerts.status(),currency="INR",fx=self.fx,checks=self.checks,running=self.running,mode=self.mode,interval=self.interval,
+            return dict(checkpoint="Failed" if self.storage_error else "Connected" if self.remote else "Local only",
+                        last_evaluated=self.last_bar,last_action=self.last_action,telegram=self.alerts.status(),currency="INR",fx=self.fx,checks=self.checks,running=self.running,mode=self.mode,interval=self.interval,
                         status=self.market_status,error=self.error,last_update=self.last_update,feed_stale=bool(self.error),
                         source=self.source(),signal_time=self.signal_time,market_time=self.candles[-1]["time"] if self.candles else None,
                         replay=dict(cursor=self.cursor,total=len(self.history)) if self.mode=="history" else None,
@@ -376,7 +442,7 @@ def handler(service, password=None, username="trader"):
     class Handler(BaseHTTPRequestHandler):
         def public_status(self):
             data=service.status()
-            data["telegram"]={"linked": service.followers.ready, "interval_seconds":60}
+            data["telegram"]={"linked": service.followers.ready, "interval_seconds":300 if service.settings.strategy=="pulse" else 60}
             # All balances and fills here are simulated; never expose chat IDs or bot configuration.
             data["events"]=[e for e in data["events"] if e["kind"]!="TELEGRAM"]
             return data
@@ -405,12 +471,19 @@ def handler(service, password=None, username="trader"):
             return False
         def do_GET(self):
             path=urlparse(self.path).path
-            if path=="/admin" or path=="/api/admin/status":
+            if path in ("/admin","/api/admin/status","/api/admin/backup"):
                 if not self.authorized():return
             if path in ("/","/admin"):
                 html=(ROOT/"dashboard.html").read_text()
                 html=html.replace('data-view="public"', 'data-view="admin"' if path=="/admin" else 'data-view="public"')
                 self.reply(html.encode(),mime="text/html; charset=utf-8")
+            elif path=="/api/admin/backup":
+                with service.lock:
+                    state=service.status()
+                    data={k:state[k] for k in ("mode","interval","settings","price","summary","equity")}
+                    data["trades"]=list(service.portfolio.state["trades"])
+                    data["price"]=service.portfolio.state["last_price"] or data["price"]
+                self.reply(data,extra={"Content-Disposition":"attachment; filename=paper-ledger.json"})
             elif path=="/api/admin/status": self.reply(service.status() | {"public_telegram_linked":service.followers.ready})
             elif path=="/api/analytics": self.reply(service.analytics())
             elif path.startswith("/api/chart/"):
@@ -437,7 +510,7 @@ def handler(service, password=None, username="trader"):
                 return self.reply({"error":"JSON and X-Paper-Trader header required"},403)
             try:
                 size=int(self.headers.get("Content-Length","0"))
-                if not 0<size<=128000: raise ValueError("Invalid request size")
+                if not 0<size<=(4000000 if self.path=="/api/restore-paper" else 128000): raise ValueError("Invalid request size")
                 payload=json.loads(self.rfile.read(size))
                 if not isinstance(payload,dict): raise ValueError("Object required")
                 path=urlparse(self.path).path
