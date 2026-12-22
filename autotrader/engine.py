@@ -1,0 +1,163 @@
+"""Pure paper-trading engine. Prices and balances are in USDT."""
+from dataclasses import dataclass, asdict
+import math
+import statistics
+from datetime import datetime, timezone
+
+@dataclass(frozen=True)
+class Candle:
+    time: int
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+@dataclass(frozen=True)
+class Settings:
+    capital: float = 1000
+    allocation: float = .10
+    stop: float = .02
+    target: float = .04
+    fee: float = .001
+    slippage: float = .0005
+    drawdown: float = .10
+    strategy: str = "trend"
+
+    def __post_init__(self):
+        for key in ("capital","allocation","stop","target","fee","slippage","drawdown"):
+            value = getattr(self, key)
+            if isinstance(value, bool) or not isinstance(value, (int,float)) or not math.isfinite(value):
+                raise ValueError(f"Invalid {key}")
+        if not (1 <= self.capital <= 1e9 and 0 < self.allocation <= 1 and
+                0 < self.stop < 1 and 0 < self.target <= 1 and
+                0 <= self.fee <= .05 and 0 <= self.slippage <= .05 and
+                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku")):
+            raise ValueError("Settings outside supported bounds")
+
+def ema(values, period):
+    out = [values[0]]
+    alpha = 2/(period+1)
+    for v in values[1:]:
+        out.append(alpha*v+(1-alpha)*out[-1])
+    return out
+
+def indicators(candles):
+    if len(candles) < 78:
+        return None
+    p = [c.close for c in candles]
+    f,s = ema(p,12),ema(p,26)
+    diffs = [b-a for a,b in zip(p[-15:-1],p[-14:])]
+    gains = sum(max(0,d) for d in diffs)/14
+    losses = sum(max(0,-d) for d in diffs)/14
+    rsi = 100-100/(1+gains/losses) if losses else (100 if gains else 50)
+    macd = [a-b for a,b in zip(f,s)]
+    def mid(end, n):
+        bars = candles[end-n:end]
+        return (max(c.high for c in bars)+min(c.low for c in bars))/2
+    n = len(candles)
+    tenkan,kijun = mid(n,9),mid(n,26)
+    # Cloud displayed now was calculated 26 candles earlier, never from future candles.
+    cloud_a = (mid(n-26,9)+mid(n-26,26))/2
+    cloud_b = mid(n-26,52)
+    mean = statistics.mean(p[-20:])
+    std = statistics.pstdev(p[-20:])
+    tr = [max(c.high-c.low,abs(c.high-prev.close),abs(c.low-prev.close))
+          for prev,c in zip(candles[-15:-1],candles[-14:])]
+    avgvol = statistics.mean(c.volume for c in candles[-21:-1])
+    return dict(ema12=f[-1],ema26=s[-1],rsi=rsi,macd=macd[-1],
+                macd_signal=ema(macd,9)[-1],tenkan=tenkan,kijun=kijun,
+                cloud_top=max(cloud_a,cloud_b),cloud_bottom=min(cloud_a,cloud_b),
+                bollinger_upper=mean+2*std,bollinger_lower=mean-2*std,
+                atr=statistics.mean(tr),volume_ratio=candles[-1].volume/avgvol if avgvol else 0)
+
+def signal(candles, strategy="trend"):
+    i = indicators(candles)
+    if not i: return "HOLD", {}
+    p = candles[-1].close
+    if strategy == "ichimoku":
+        buy = p > i["cloud_top"] and i["tenkan"] > i["kijun"]
+        sell = p < i["cloud_bottom"] or i["tenkan"] < i["kijun"]
+    else:
+        buy = i["ema12"] > i["ema26"] and i["macd"] > i["macd_signal"]
+        sell = i["ema12"] < i["ema26"] or i["rsi"] >= 75
+    return ("BUY" if buy and 45 <= i["rsi"] <= 70 else "SELL" if sell else "HOLD"),i
+
+class Portfolio:
+    def __init__(self, settings=None, state=None):
+        self.settings = settings or Settings()
+        self.state = state if state is not None else dict(cash=self.settings.capital,
+            qty=0.,entry=0.,cost=0.,peak=self.settings.capital,halted=False,
+            last_buy_bar=None,trades=[],equity=[],last_price=None)
+    def equity(self, price):
+        return self.state["cash"] + self.state["qty"]*price
+    def step(self, price, decision, bar, time, allow_entry=True):
+        if not math.isfinite(price) or price<=0: raise ValueError("Invalid price")
+        s,c = self.state,self.settings
+        s["last_price"]=price
+        eq=self.equity(price)
+        s["peak"]=max(s["peak"],eq)
+        if eq <= s["peak"]*(1-c.drawdown): s["halted"]=True
+        reason=None
+        if s["qty"]:
+            if s["halted"]: reason="Drawdown limit"
+            elif price <= s["entry"]*(1-c.stop): reason="Stop loss"
+            elif price >= s["entry"]*(1+c.target): reason="Take profit"
+            elif decision=="SELL": reason="Strategy exit"
+        if reason:
+            fill=price*(1-c.slippage)
+            qty=s["qty"]
+            gross=qty*fill
+            fee=gross*c.fee
+            proceeds=gross-fee
+            pnl=proceeds-s["cost"]
+            s["cash"]+=proceeds
+            s["qty"]=s["entry"]=s["cost"]=0.
+            s["last_buy_bar"]=bar
+            s["trades"].append(dict(time=time,side="SELL",price=fill,qty=qty,fee=fee,pnl=pnl,reason=reason))
+        elif (allow_entry and not s["qty"] and not s["halted"] and decision=="BUY"
+              and s["last_buy_bar"]!=bar):
+            budget=min(s["cash"],eq*c.allocation)
+            if budget>=1:
+                fill=price*(1+c.slippage)
+                gross=budget/(1+c.fee)
+                qty=gross/fill
+                fee=gross*c.fee
+                s["cash"]-=budget
+                s.update(qty=qty,entry=fill,cost=budget,last_buy_bar=bar)
+                s["trades"].append(dict(time=time,side="BUY",price=fill,qty=qty,fee=fee,pnl=None,reason="Strategy entry"))
+        eq=self.equity(price)
+        s["peak"]=max(s["peak"],eq)
+        s["equity"].append(dict(time=time,value=eq))
+        return eq
+    def summary(self):
+        s=self.state
+        eq=self.equity(s["last_price"] or 0.)
+        sells=[t for t in s["trades"] if t["side"]=="SELL"]
+        peak=self.settings.capital
+        dd=0
+        for point in s["equity"]:
+            peak=max(peak,point["value"])
+            dd=max(dd,1-point["value"]/peak)
+        return dict(equity=eq,cash=s["cash"],qty=s["qty"],entry=s["entry"],
+            pnl=eq-self.settings.capital,return_pct=100*(eq/self.settings.capital-1),
+            closed_trades=len(sells),win_rate=100*sum(t["pnl"]>0 for t in sells)/len(sells) if sells else None,
+            fees=sum(t["fee"] for t in s["trades"]),max_drawdown=100*dd,halted=s["halted"],
+            realized=sum(t["pnl"] for t in sells))
+
+def backtest(candles, settings):
+    """Signals based on completed bars; simulated fill at the next bar open."""
+    if len(candles)<79: raise ValueError("Need at least 79 candles")
+    p=Portfolio(settings)
+    for j in range(78,len(candles)):
+        history=candles[max(0,j-500):j]
+        decision,_=signal(history,settings.strategy)
+        c=candles[j]
+        p.step(c.open,decision,history[-1].time,c.time)
+        # Mark at close and evaluate risk; no same-bar signal-driven re-entry.
+        p.step(c.close,"HOLD",history[-1].time,c.time+1,False)
+    return dict(summary=p.summary(),trades=p.state["trades"],equity=p.state["equity"],
+                benchmark_pct=100*(candles[-1].close/candles[78].open-1))
+
+def iso(ms):
+    return datetime.fromtimestamp(ms/1000,timezone.utc).isoformat()

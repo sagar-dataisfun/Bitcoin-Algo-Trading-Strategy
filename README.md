@@ -1,5 +1,9 @@
 # Bitcoin Algorithmic Trading Strategy
 
+## BTC AutoTrader — new paper-trading application
+
+[Open the setup guide](autotrader/README.md) to run the local dashboard with simulated funds, public Binance market data, risk controls, trade export and backtesting. The legacy notebook and dataset below remain unchanged; its reported historical results have not been independently reproduced by the new application.
+
 This repository contains a **Bitcoin algorithmic trading strategy** built using Python. The strategy leverages **Ichimoku Cloud, technical indicators, market trends, and risk management principles** to automate trading decisions efficiently.
 
 ## ✨ Key Features
