@@ -1,5 +1,5 @@
 """Local, single-user paper-trading dashboard, worker and JSON API."""
-import argparse, csv, io, json, os, sqlite3, threading, time
+import argparse, base64, binascii, csv, hmac, io, json, os, sqlite3, threading, time
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -98,7 +98,8 @@ class Service:
                         indicators=self.indicators,candles=self.candles,
                         trades=self.portfolio.state["trades"][-100:],equity=self.portfolio.state["equity"][-500:])
 
-def handler(service):
+def handler(service, password=None, username="trader"):
+    expected = (username+":"+password).encode("utf-8") if password else None
     class Handler(BaseHTTPRequestHandler):
         def reply(self,body,status=200,mime="application/json",extra=None):
             raw=body if isinstance(body,bytes) else json.dumps(body,allow_nan=False).encode()
@@ -110,8 +111,23 @@ def handler(service):
             for k,v in (extra or {}).items(): self.send_header(k,v)
             self.end_headers()
             self.wfile.write(raw)
+        def authorized(self):
+            if expected is None:
+                return True
+            scheme, _, encoded = self.headers.get("Authorization", "").partition(" ")
+            try:
+                supplied=base64.b64decode(encoded,validate=True) if scheme.lower()=="basic" else b""
+            except (ValueError,binascii.Error):
+                supplied=b""
+            if hmac.compare_digest(supplied,expected):
+                return True
+            self.reply({"error":"Authentication required"},401,
+                       extra={"WWW-Authenticate":'Basic realm="BTC AutoTrader", charset="UTF-8"'})
+            return False
         def do_GET(self):
             path=urlparse(self.path).path
+            if path!="/health" and not self.authorized():
+                return
             if path=="/":
                 self.reply((ROOT/"dashboard.html").read_bytes(),mime="text/html; charset=utf-8")
             elif path=="/api/status": self.reply(service.status())
@@ -124,7 +140,10 @@ def handler(service):
                 self.reply(out.getvalue().encode(),mime="text/csv",extra={"Content-Disposition":"attachment; filename=paper-trades.csv"})
             else: self.reply({"error":"Not found"},404)
         def do_POST(self):
-            # Local browser CSRF barrier. No CORS permission is granted.
+            if not self.authorized():
+                return
+            # Custom request header blocks cross-origin browser form submissions.
+            # No CORS permission is granted.
             if self.headers.get("X-Paper-Trader")!="1" or self.headers.get("Content-Type","").split(";")[0]!="application/json":
                 return self.reply({"error":"JSON and X-Paper-Trader header required"},403)
             try:
@@ -150,12 +169,20 @@ def handler(service):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--port",type=int,default=8000)
+    p.add_argument("--port",type=int,default=int(os.environ.get("PORT","8000")))
     p.add_argument("--db",default=str(ROOT/"paper.sqlite3"))
     p.add_argument("--host",default="127.0.0.1")
     args=p.parse_args()
+    password=os.environ.get("PAPER_DASHBOARD_PASSWORD")
+    username=os.environ.get("PAPER_DASHBOARD_USERNAME","trader")
+    if (args.host not in ("127.0.0.1","::1","localhost") or os.environ.get("RENDER")) and not password:
+        p.error("PAPER_DASHBOARD_PASSWORD must be set for non-local access")
+    if password and len(password)<16:
+        p.error("PAPER_DASHBOARD_PASSWORD must contain at least 16 characters")
+    if not username or ":" in username:
+        p.error("Invalid dashboard username")
     service=Service(args.db)
-    server=ThreadingHTTPServer((args.host,args.port),handler(service))
+    server=ThreadingHTTPServer((args.host,args.port),handler(service,password,username))
     thread=threading.Thread(target=service.loop,daemon=True)
     thread.start()
     print(f"Paper trader: http://{args.host}:{args.port}",flush=True)

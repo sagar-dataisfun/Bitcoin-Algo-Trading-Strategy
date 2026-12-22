@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: btc-autotrader
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: python -m compileall -q autotrader
+    startCommand: python autotrader/server.py --host 0.0.0.0 --db /tmp/paper.sqlite3
+    healthCheckPath: /health
+    envVars:
+      - key: PAPER_DASHBOARD_USERNAME
+        value: trader
+      - key: PAPER_DASHBOARD_PASSWORD
+        generateValue: true

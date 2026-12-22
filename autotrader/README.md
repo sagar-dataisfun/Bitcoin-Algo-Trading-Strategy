@@ -59,10 +59,23 @@ From autotrader directory:
 
 ```bash
 docker build -t btc-autotrader .
-docker run --rm -p 127.0.0.1:8000:8000 -v btc-paper:/data btc-autotrader
+docker run --rm -p 127.0.0.1:8000:8000 -e PAPER_DASHBOARD_PASSWORD -v btc-paper:/data btc-autotrader
 ```
 
-Keep the dashboard bound to localhost. It is a single-user research prototype and does not have user authentication, TLS, production monitoring, or multi-worker locking. For unattended operation keep one server process running on a trusted machine; do not expose this unauthenticated app publicly. The Docker commands are provided but Docker deployment was not tested.
+Set PAPER_DASHBOARD_PASSWORD (at least 16 characters) in your shell before running Docker. The default username is trader. The Docker commands are provided but Docker deployment was not tested.
+
+## Deploy to Render
+
+The repository root contains a Render Blueprint (render.yaml) for a free preview service:
+1. Sign in to https://dashboard.render.com and choose New > Blueprint.
+2. Connect this GitHub repository and select main.
+3. Inspect the planned changes: one free Python web service, no paid resources. Deploy.
+4. Once live, open the service's displayed onrender.com URL. The browser requests HTTP Basic authentication. Username is trader; find PAPER_DASHBOARD_PASSWORD in the service's Environment tab. The Blueprint generates the password automatically; never commit it to Git.
+5. Start a paper session after signing in. /health is public for Render uptime checks; all other pages/API routes require authentication.
+
+Render terminates HTTPS; do not send the dashboard password to an unsecured HTTP endpoint. The app intentionally refuses to start on a non-loopback host without a password. Local development on 127.0.0.1 can remain password-free.
+
+Free Render services sleep after inactivity and their local filesystem is ephemeral. Paper-trade history may disappear on sleep/redeploy/restart and the strategy does not run 24/7 on the free plan. Export CSV before relying on a session's history. A paid service and persistent storage would be a separate decision; the Blueprint does not provision those resources. The app is a single-user prototype, without production monitoring or multi-worker coordination.
 
 ## Limitations
 
