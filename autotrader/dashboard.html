@@ -15,7 +15,7 @@
 <section class="card section"><div class="row between"><h2>Portfolio history</h2><small>Marked equity · USDT</small></div><canvas class="chart" id="equityChart" aria-label="Portfolio equity chart"></canvas></section>
 <section class="card"><h2>Strategy indicators</h2><div class="data" id="indicators"></div></section>
 </div><aside>
-<section class="card"><h2>Trading controls</h2><p class="muted" style="margin-top:8px">The worker runs independently of this browser while the server is running.</p><div class="row" style="margin-top:16px"><button class="primary" id="start">Start</button><button id="pause" class="danger">Pause</button></div><div class="status" id="status" role="status"></div><div class="data"><div><small>Available cash</small><strong id="cash">—</strong></div><div><small>BTC position</small><strong id="qty">—</strong></div></div></section>
+<section class="card"><h2>Trading controls</h2><p class="muted" style="margin-top:8px">The worker runs independently of this browser while the server is running.</p><div class="row" style="margin-top:16px"><button class="primary" id="start">Start</button><button id="pause" class="danger">Stop</button></div><div class="status" id="status" role="status"></div><div class="data"><div><small>Available cash</small><strong id="cash">—</strong></div><div><small>BTC position</small><strong id="qty">—</strong></div></div></section>
 <section class="card section"><h2>Simulation settings</h2><form id="settings">
 <label>Data feed<select name="mode"><option value="demo">Synthetic demo</option><option value="live">Binance · live public data</option></select></label>
 <div class="fields"><label>Strategy<select name="strategy"><option value="trend">EMA + MACD + RSI</option><option value="ichimoku">Ichimoku + RSI</option></select></label><label>Candle interval<select name="interval"><option>1m</option><option selected>5m</option><option>15m</option><option>1h</option><option>4h</option></select></label>
@@ -25,7 +25,7 @@
 <label>Drawdown halt %<input type="number" name="drawdown" value="10" min=".1" max="99" step="any" required></label></div>
 <button type="submit" id="reset">Apply & reset paper account</button><button type="button" id="backtest">Run backtest</button></form><div class="backresult" id="result" role="status"></div></section>
 </aside></div>
-<div class="notice">No real orders or exchange credentials. Synthetic mode is not real market data. Fees and slippage are estimates; live feed errors stop new simulation ticks. Pause freezes the simulation, including risk checks.</div>
+<div class="notice">No real orders or exchange credentials. Synthetic mode is not real market data. Fees and slippage are estimates; live feed errors stop new simulation ticks. Stop pauses the simulation and risk checks without closing the simulated BTC position. Start resumes it.</div>
 <section class="card"><div class="row between"><h2>Trade history</h2><a class="button" href="/api/trades.csv">Export CSV</a></div><div class="tablewrap"><table><thead><tr><th>Time (local)</th><th>Side</th><th>Price (USDT)</th><th>BTC</th><th>Fee</th><th>Realized P&L</th><th>Reason</th></tr></thead><tbody id="trades"></tbody></table></div></section>
 <footer>Research simulator · Returns are not predictions · 30-second polling / completed candle signals</footer>
 </main><script>
