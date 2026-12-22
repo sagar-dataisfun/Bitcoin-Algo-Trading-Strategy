@@ -184,7 +184,7 @@ header>.logo,header>div:nth-child(2){display:none}
 <div class="card"><small>Fills · closed trades</small><div class="metric" id="count">—</div><small id="win">Win rate —</small></div>
 <div class="card"><small>Max drawdown</small><div class="metric" id="drawdown">—</div><small id="fees">Fees —</small></div>
 </div>
-<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" class="tabPanel "><div id="overviewGrid" class="overviewGrid"><section class="card" id="chartPanel"><div class="row between"><div><small class="eyebrow" id="instrument">BTC / USDT · INR estimate <span id="chartMsg" role="status"></span></small><div class="metric" id="price">—</div></div><span id="signal" class="badge">HOLD</span></div><div id="frames" aria-label="Chart interval"></div><div class="row between chart-tools"><div class="row"><span class="legend-item"><i class="swatch up"></i> Up candle</span><span class="legend-item"><i class="swatch down"></i> Down candle</span><span class="legend-item"><i class="mark buy">B</i> Paper buy</span><span class="legend-item"><i class="mark sell">S</i> Paper sell</span></div></div><div class="row between"><span id="desk"></span><div class="controls"><select class="advanced-only" id="overlays" aria-label="Chart overlays"><option value="ema">EMA 12 blue · 26 violet</option><option value="bands">Bollinger 20 · ±2σ</option><option value="none">Candles only</option></select><button id="expand">Full screen</button></div></div><p id="fx" class="source-note advanced-only"></p><div id="ohlc" class="ohlc" aria-live="off">OHLC —</div><canvas class="chart market-chart" id="marketChart" aria-label="BTC INR OHLC candlestick chart with paper trade markers"></canvas><div class="rangebar"><label>Visible candles <output id="rangeValue">70</output><input type="range" id="chartRange" min="20" max="100" step="5" value="70"></label><label class="advanced-only">Scroll back <output id="offsetValue">0</output><input type="range" id="chartOffset" min="0" max="30" step="1" value="0"></label><button class="advanced-only" id="liveRange">Latest</button></div><div class="row between"><small class="advanced-only" id="last">No data yet</small><small hidden id="market-time">Candle time —</small></div><div id="tradeState"></div></section><aside id="overviewSide"><section class="card" id="quickPanel"><div class="row between"><h2>Paper strategy</h2><span class="badge" id="runState">Connecting</span></div><div class="data"><div><small>15m trend</small><strong id="trend15">—</strong></div><div><small>1h trend</small><strong id="trend60">—</strong></div><div><small>RSI</small><strong id="quickRsi">—</strong></div><div><small>BTC position</small><strong id="quickQty">—</strong></div></div><div class="data" id="netMetrics" title="Estimated liquidation including entry and exit fees and modeled exit slippage"></div><div id="riskTrack" hidden><div id="pin"></div></div><small style="display:block;font-size:11px" id="riskLabels" hidden></small><section id="pulseBox" hidden><div class="row between"><strong id="pulseTitle"></strong><small id="nextPulse"></small></div><div class="meter"><div id="pulseBar"></div></div><small id="pulseTime"></small></section><p id="quickReason" class="source-note"></p><button class="tabJump" data-jump="strategy">View strategy</button></section><section class="card" id="bookMini"><div class="row between"><h2>Order book</h2><button class="jump" data-jump="depth">Full depth →</button></div><div class="flowbar"><div id="flow" style="width:0"></div></div><div class="row between"><strong class="green" id="buyPct"></strong><strong class="red" id="sellPct"></strong></div><div class="data" id="quotes"></div><small id="spread">Waiting for depth</small></section>
+<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" class="tabPanel "><div id="overviewGrid" class="overviewGrid"><section class="card" id="chartPanel"><div class="row between"><div><small class="eyebrow" id="instrument">BTC / USDT · INR estimate <span id="chartMsg" role="status"></span></small><div class="metric" id="price">—</div><small id="quoteInfo"></small></div><span id="signal" class="badge">HOLD</span></div><div id="frames" aria-label="Chart interval"></div><div class="row between chart-tools"><div class="row"><span class="legend-item"><i class="swatch up"></i> Up candle</span><span class="legend-item"><i class="swatch down"></i> Down candle</span><span class="legend-item"><i class="mark buy">B</i> Paper buy</span><span class="legend-item"><i class="mark sell">S</i> Paper sell</span></div></div><div class="row between"><span id="desk"></span><div class="controls"><select class="advanced-only" id="overlays" aria-label="Chart overlays"><option value="ema">EMA 12 blue · 26 violet</option><option value="bands">Bollinger 20 · ±2σ</option><option value="none">Candles only</option></select><button id="expand">Full screen</button></div></div><p id="fx" class="source-note advanced-only"></p><div id="ohlc" class="ohlc" aria-live="off">OHLC —</div><canvas class="chart market-chart" id="marketChart" aria-label="BTC INR OHLC candlestick chart with paper trade markers"></canvas><div class="rangebar"><label>Visible candles <output id="rangeValue">70</output><input type="range" id="chartRange" min="20" max="100" step="5" value="70"></label><label class="advanced-only">Scroll back <output id="offsetValue">0</output><input type="range" id="chartOffset" min="0" max="30" step="1" value="0"></label><button class="advanced-only" id="liveRange">Latest</button></div><div class="row between"><small class="advanced-only" id="last">No data yet</small><small hidden id="market-time">Candle time —</small></div><div id="tradeState"></div></section><aside id="overviewSide"><section class="card" id="quickPanel"><div class="row between"><h2>Paper strategy</h2><span class="badge" id="runState">Connecting</span></div><div class="data"><div><small>15m trend</small><strong id="trend15">—</strong></div><div><small>1h trend</small><strong id="trend60">—</strong></div><div><small>RSI</small><strong id="quickRsi">—</strong></div><div><small>BTC position</small><strong id="quickQty">—</strong></div></div><div class="data" id="netMetrics" title="Estimated liquidation including entry and exit fees and modeled exit slippage"></div><div id="riskTrack" hidden><div id="pin"></div></div><small style="display:block;font-size:11px" id="riskLabels" hidden></small><section id="pulseBox" hidden><div class="row between"><strong id="pulseTitle"></strong><small id="nextPulse"></small></div><div class="meter"><div id="pulseBar"></div></div><small id="pulseTime"></small></section><p id="quickReason" class="source-note"></p><button class="tabJump" data-jump="strategy">View strategy</button></section><section class="card" id="bookMini"><div class="row between"><h2>Order book</h2><button class="jump" data-jump="depth">Full depth →</button></div><div class="flowbar"><div id="flow" style="width:0"></div></div><div class="row between"><strong class="green" id="buyPct"></strong><strong class="red" id="sellPct"></strong></div><div class="data" id="quotes"></div><small id="spread">Waiting for depth</small></section>
 <section class="card" id="tgPublic"><span id="tgStatus">Checking Telegram</span><a href="https://t.me/DesiBTCautotraderbot" target="_blank" rel="noopener noreferrer">Telegram ↗</a></section></aside></div></div><div id="panel-depth" role="tabpanel" aria-labelledby="tab-depth" class="tabPanel " hidden><section class="card"><div class="row between"><h2>Market depth</h2><small id="bookStamp">Kraken · BTC/USDT</small></div>
 <p id="bookInfo" class="source-note" role="status">Waiting for a live quote…</p>
 <div id="bookBody" hidden><div class="row between depthHead"><strong class="green" id="bidShare"></strong><strong class="red" id="askShare"></strong></div>
@@ -204,7 +204,7 @@ header>.logo,header>div:nth-child(2){display:none}
 <label>Drawdown halt %<input type="number" name="drawdown" value="10" min=".1" max="99" step="any" required></label></div>
 <button type="submit" id="reset">Apply & reset paper account</button><button type="button" id="backtest">Run backtest</button></form><div class="backresult" id="result" role="status"></div></section></div><section class="card section advanced-only"><h2>Telegram configuration</h2><div><label>Bot token (admin only)<input id="tgToken" type="password" autocomplete="off" placeholder="BotFather token"></label><button id="tgCode" style="margin-top:8px">Activate bot</button><p class="source-note" id="tgResult"></p></div></section></div><details class="disclosure"><summary>Data sources and simulation limitations</summary><p>Kraken spot candles and order book; Deribit derivatives analytics. Prices are approximated in INR using a USDT/INR reference. All fills, fees, P&amp;L and balances are simulated. The original notebook was adapted to avoid future-data leakage. Historical replay uses 2018–2024 four-hour candles; demo data is synthetic. Deribit open interest is delayed. Past results do not predict future returns.</p></details>
 
-<section id="journal" class="card"><div id="journalData" class="data"></div><small>Average results use closed trades in the recent fill history, after fees.</small></section><footer>Research simulator · Returns are not predictions · 5-second historical replay / 30-second live polling / completed candle signals</footer>
+<section id="journal" class="card"><div id="journalData" class="data"></div><small>Average results use closed trades in the recent fill history, after fees.</small></section><footer>Research simulator · Returns are not predictions · 5-second historical replay / streaming midpoint and trades / book depth, volume and paper risk checks sampled / completed candle signals</footer>
 </main><script>
 const $=id=>document.getElementById(id), form=$('settings');
 const num=(n,d=2)=>n==null?'—':Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -252,11 +252,11 @@ write('tradeState',!s.running?'Paper simulation paused.':s.error?'Price feed una
 
 const linked=admin?s.public_telegram_linked:s.telegram.linked;
 write('tgStatus',linked?'Telegram is linked':'Alerts offline');
-showExecution(s);const m=s.summary;write('feed',s.mode==='history'?'HISTORICAL REPLAY':s.mode==='live'?(s.error?'LIVE FEED UNAVAILABLE':s.price==null?'CONNECTING TO KRAKEN':'KRAKEN LIVE'):'SYNTHETIC DEMO');write('equity','₹'+num(m.equity));write('pnl',(m.pnl>=0?'+₹':'−₹')+num(Math.abs(m.pnl)));$('pnl').className='metric '+(m.pnl>=0?'green':'red');write('return',pct(m.return_pct)+' total return');write('count',m.fills+' · '+m.closed_trades);write('win','Win rate '+(m.win_rate==null?'—':pct(m.win_rate)));write('drawdown',pct(m.max_drawdown));write('fees','Fees '+'₹'+num(m.fees));write('cash','₹'+num(m.cash));write('qty',num(m.qty,8));write('price',s.price==null?'—':'₹'+num(s.price));write('signal',s.decision);write('signal-time',s.signal_time?'Signal candle '+new Date(s.signal_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Signal candle —');write('last',s.last_update?(s.feed_stale?'STALE · last update ':'Updated ')+new Date(s.last_update).toLocaleString():'Waiting for live data');write('market-time',s.market_time?'Candle '+new Date(s.market_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Candle time —');write('source-note',s.replay?'Repository CSV · 4h candles · '+s.replay.cursor.toLocaleString()+' / '+s.replay.total.toLocaleString()+' bars · 1 bar / 5 sec':s.mode==='live'?'Kraken public BTC/USDT · refresh every 30 sec':'Synthetic data · refresh every 30 sec');write('status',s.status+(s.error?' — '+s.error:''));$('status').className='status '+(s.error?'error':'');$('start').disabled=s.running||m.halted;$('pause').disabled=!s.running;$('reset').disabled=s.running;
+showExecution(s);const m=s.summary;write('feed',s.mode==='history'?'HISTORICAL REPLAY':s.mode==='live'?(s.error?'LIVE FEED UNAVAILABLE':s.price==null?'CONNECTING TO KRAKEN':'KRAKEN LIVE'):'SYNTHETIC DEMO');write('equity','₹'+num(m.equity));write('pnl',(m.pnl>=0?'+₹':'−₹')+num(Math.abs(m.pnl)));$('pnl').className='metric '+(m.pnl>=0?'green':'red');write('return',pct(m.return_pct)+' total return');write('count',m.fills+' · '+m.closed_trades);write('win','Win rate '+(m.win_rate==null?'—':pct(m.win_rate)));write('drawdown',pct(m.max_drawdown));write('fees','Fees '+'₹'+num(m.fees));write('cash','₹'+num(m.cash));write('qty',num(m.qty,8));write('price',s.price==null?'—':'₹'+num(s.price));write('signal',s.decision);write('signal-time',s.signal_time?'Signal candle '+new Date(s.signal_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Signal candle —');write('last',s.last_update?(s.feed_stale?'STALE · last update ':'Updated ')+new Date(s.last_update).toLocaleString():'Waiting for live data');write('market-time',s.market_time?'Candle '+new Date(s.market_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Candle time —');write('source-note',s.replay?'Repository CSV · 4h candles · '+s.replay.cursor.toLocaleString()+' / '+s.replay.total.toLocaleString()+' bars · 1 bar / 5 sec':s.mode==='live'?'Kraken stream · worker snapshots every 30 sec':'Synthetic data · refresh every 30 sec');write('status',s.status+(s.error?' — '+s.error:''));$('status').className='status '+(s.error?'error':'');$('start').disabled=s.running||m.halted;$('pause').disabled=!s.running;$('reset').disabled=s.running;
 if(!initialized){for(let [k,v] of Object.entries(s.settings)){if(form.elements[k])form.elements[k].value=['capital','strategy'].includes(k)?v:Number((v*100).toFixed(8))}form.elements.mode.value=s.mode;form.elements.interval.value=s.interval;syncInterval();initialized=true}
 const labels={ema12:'EMA 12',ema26:'EMA 26',rsi:'RSI',macd:'MACD',macd_signal:'MACD signal',tenkan:'Tenkan',kijun:'Kijun',cloud_top:'Cloud top',cloud_bottom:'Cloud bottom',bollinger_upper:'Bollinger upper',bollinger_lower:'Bollinger lower',atr:'ATR',volume_ratio:'Volume ratio'};
 $('indicators').replaceChildren();for(const [k,label] of Object.entries(labels)){let box=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('strong');small.textContent=label;strong.textContent=num(s.indicators[k]);box.append(small,strong);$('indicators').append(box)}
-updateDesk(s);renderTrades(s.trades);renderLogs(s.events||[]);draw()}
+renderFreshness();updateDesk(s);renderTrades(s.trades);renderLogs(s.events||[]);draw()}
 function renderTrades(trades){
  const filter=$('tradeFilter').value,filtered=trades.filter(t=>filter==='all'||t.side===filter),rows=filtered.slice(-Number($('tradeLimit').value)).reverse();
  write('tradeCount',rows.length+' of '+filtered.length+' recent fills');
@@ -397,7 +397,67 @@ $('expand').onclick=async()=>{if(document.fullscreenElement)await document.exitF
 $('expand').hidden=!document.fullscreenEnabled;
 document.addEventListener('fullscreenchange',()=>{write('expand',document.fullscreenElement?'Exit full screen':'Full screen');draw()});
 let refreshing=false,refreshError=false;
-function renderFreshness(){const s=current,age=s?.last_update?(Date.now()-s.last_update)/1000:Infinity,live=s?.mode==='live',fresh=live&&!refreshError&&!s?.error&&age<90; $('liveDot').className=fresh?'fresh':'waiting';write('liveState',refreshError?'Connection unavailable':s?.error?'Feed unavailable':live?(fresh?'Live market data':'Awaiting fresh quote'):s?'Simulation mode':'Connecting');write('liveUpdated',s?.last_update?'Updated '+new Date(s.last_update).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour12:false})+' IST · '+(live?'30s feed':'simulated feed'):'Waiting for data')};
+let socket=null,quote=null,lastPacket=0,retryAt=0,delay=1000,tradeTicks=[];
+const clockIST=t=>new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour12:false})+' IST';
+function disconnect(){
+ const old=socket;socket=null;quote=null;tradeTicks=[];
+ if(old)old.close();
+ retryAt=Date.now()+delay;delay=Math.min(30000,delay*2)
+}
+function stream(){
+ if(socket||Date.now()<retryAt||!window.WebSocket)return;
+ try{
+ const ws=socket=new WebSocket('wss://ws.kraken.com/v2');lastPacket=Date.now();
+ ws.onopen=()=>{
+ if(ws!==socket)return;
+ for(const params of [{channel:'ticker',event_trigger:'bbo',snapshot:true},{channel:'trade',snapshot:false}])
+ ws.send(JSON.stringify({method:'subscribe',params:{...params,symbol:['BTC/USDT']}}))
+ };
+ ws.onmessage=e=>{
+ if(ws!==socket)return;
+ let msg;try{msg=JSON.parse(e.data)}catch{return}
+ lastPacket=Date.now();
+ if(msg.success===false){disconnect();renderFreshness();return}
+ if(!Array.isArray(msg.data))return;
+ for(const d of msg.data){
+ if(d.symbol!=='BTC/USDT')continue;
+ if(msg.channel==='ticker'&&Number.isFinite(d.bid)&&Number.isFinite(d.ask)&&d.bid>0&&d.ask>=d.bid){
+ quote={bid:d.bid,ask:d.ask,time:lastPacket};delay=1000;
+ renderFreshness();
+ }
+ if(msg.channel==='trade'&&msg.type==='update'&&Number.isFinite(d.price)&&d.price>0&&Number.isFinite(Date.parse(d.timestamp))){
+ tradeTicks.push({time:Date.parse(d.timestamp),price:d.price});
+ if(tradeTicks.length>1000)tradeTicks.shift()
+ }
+ }
+ if(msg.channel==='trade'&&view==='overview')draw()
+ };
+ ws.onclose=ws.onerror=()=>{if(socket===ws){disconnect();renderFreshness()}};
+ }catch{disconnect()}
+}
+function renderFreshness(){
+ const s=current,now=Date.now(),live=s?.mode==='live';
+ if(!live){if(socket)disconnect();write('liveState',s?'Simulation mode':'Connecting');write('liveUpdated','');$('liveDot').className='waiting';write('quoteInfo','');return}
+ if(socket&&now-lastPacket>10000)disconnect();
+ stream();
+ const fx=s.fx?.[0],fresh=quote&&now-quote.time<15000&&fx>0;
+ const delayed=refreshError||s.error||!s.last_update||now-s.last_update>90000;
+ $('liveDot').className=fresh&&!delayed?'fresh':'waiting';
+ write('liveState',fresh?'Streaming · Kraken':'Snapshot · stream pending');
+ write('liveUpdated',(fresh?'Quote received '+clockIST(quote.time):s.last_update?'Last snapshot '+clockIST(s.last_update):'Awaiting price')+(delayed?' · Worker data stale':''));
+ write('feed',fresh?'KRAKEN STREAM':'KRAKEN SNAPSHOT');
+ write('price',fresh?'₹'+num((quote.bid+quote.ask)*fx/2):s.price==null?'—':'₹'+num(s.price));
+ write('quoteInfo',fresh?'Indicative midpoint · Bid ₹'+num(quote.bid*fx)+' / Ask ₹'+num(quote.ask*fx)+' · INR conversion sampled':'Last sampled trade · INR estimate');
+}
+function withTicks(bars){
+ const b=bars.at(-1);
+ if(!b?.forming||!current.fx||current.mode!=='live'||!tradeTicks.length)return bars;
+ const step={'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000}[selected||current.interval];
+ const ticks=tradeTicks.filter(t=>t.time>=b.time&&t.time<b.time+step&&t.time>current.last_update);
+ if(!ticks.length)return bars;
+ const prices=ticks.map(t=>t.price*current.fx[0]);
+ return [...bars.slice(0,-1),{...b,high:Math.max(b.high,...prices),low:Math.min(b.low,...prices),close:prices.at(-1)}]
+}
 let view='overview',prefs={detail:'basic',compact:false,kpis:true,side:true,height:'auto',defaultTab:'overview',range:70,overlay:'ema'};
 const defaultPrefs={...prefs};
 try{const saved=JSON.parse(localStorage.getItem('btc-dashboard-v2')||'{}');if(saved&&typeof saved==='object')prefs={...prefs,...saved}}catch(e){}
@@ -417,9 +477,9 @@ const ist=v=>new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour12:
 let selected='',alt=null,requestId=0;
 function displayBars(){
  current.displayInterval=selected;
- if(!selected)return current.candles;
+ if(!selected)return withTicks(current.candles);
  if(!alt||!current.fx)return [];
- return alt.map(b=>({...b,...Object.fromEntries(['open','high','low','close'].map(k=>[k,b[k]*current.fx[0]]))}));
+ return withTicks(alt.map(b=>({...b,...Object.fromEntries(['open','high','low','close'].map(k=>[k,b[k]*current.fx[0]]))})));
 }
 async function requestBars(interval){
  const id=++requestId;
