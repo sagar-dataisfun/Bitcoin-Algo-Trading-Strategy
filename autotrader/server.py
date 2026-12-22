@@ -4,99 +4,217 @@ from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
-from engine import Portfolio, Settings, signal, backtest
+from engine import Portfolio, Settings, signal, backtest, iso
+from research import load_csv, DEFAULT_CSV
 import market
 
 ROOT=Path(__file__).resolve().parent
 
 class Service:
+    REPLAY_WARMUP=100
     def __init__(self, path):
         self.lock=threading.RLock()
         self.db=sqlite3.connect(path,check_same_thread=False)
         self.db.execute("CREATE TABLE IF NOT EXISTS session (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
         row=self.db.execute("SELECT data FROM session WHERE id=1").fetchone()
         saved=json.loads(row[0]) if row else {}
-        self.settings=Settings(**saved.get("settings",{}))
+        self.history=[]
+        self.history_error=None
+        try:
+            self.history=load_csv(DEFAULT_CSV)
+            if len(self.history)<=self.REPLAY_WARMUP:
+                raise ValueError("Historical dataset has too few candles")
+        except Exception as e:
+            self.history=[]
+            self.history_error=str(e)[:200]
+        self.settings=Settings(**saved.get("settings",{"strategy":"notebook"}))
         self.portfolio=Portfolio(self.settings,saved.get("portfolio"))
-        self.mode=saved.get("mode","demo")
-        self.interval=saved.get("interval","5m")
-        self.running=False # Explicit start after every process restart.
+        self.mode=saved.get("mode","history" if self.history else "demo")
+        self.interval=saved.get("interval","4h" if self.mode=="history" else "5m")
+        self.cursor=saved.get("cursor",self.REPLAY_WARMUP)
+        self.running=False
         self.generation=0
-        self.market_status="Paused"
+        self.market_status="Stopped"
         self.error=None
         self.last_update=None
+        self.market_price=None
+        self.signal_time=None
         self.decision="HOLD"
         self.indicators={}
         self.candles=[]
+        self.events=saved.get("events",[])[-200:]
         self.stop_event=threading.Event()
+        self.wake=threading.Event()
+        self.log("SYSTEM","Session loaded; trading stopped. Start runs paper trades only.")
+        if self.history_error:
+            self.log("ERROR","Repository CSV unavailable: "+self.history_error)
+        self.preview()
+    def log(self,kind,message):
+        event=dict(time=int(time.time()*1000),kind=kind,message=message)
+        self.events.append(event)
+        self.events=self.events[-200:]
+        print(f"[{kind}] {message}",flush=True)
+    def preview(self):
+        """Populate charts without placing any simulated orders."""
+        if self.mode=="live":
+            self.market_status="Waiting for live data"
+            self.wake.set()
+            return
+        if self.mode=="history":
+            if not self.history:
+                self.error=self.history_error or "Missing repository CSV"
+                self.market_status="Repository data unavailable"
+                return
+            bars=self.history[max(0,self.cursor-500):self.cursor]
+        else:
+            bars=market.demo(self.interval)
+        if bars:
+            self.decision,self.indicators=signal(bars,self.settings.strategy)
+            self.signal_time=bars[-1].time
+            self.market_price=bars[-1].close
+            self.candles=[asdict(c) for c in bars[-100:]]
+            self.last_update=int(time.time()*1000)
+            self.log("DATA",f"Preview: {len(bars)} {self.source()} candles; last candle {iso(bars[-1].time)}; close {bars[-1].close:,.2f} USDT.")
+    def source(self):
+        return {"live":"Binance live","demo":"Synthetic demo","history":"Repository historical replay"}[self.mode]
     def save(self):
-        data=dict(settings=asdict(self.settings),portfolio=self.portfolio.state,mode=self.mode,interval=self.interval)
+        data=dict(settings=asdict(self.settings),portfolio=self.portfolio.state,
+                  mode=self.mode,interval=self.interval,cursor=self.cursor,events=self.events)
         self.db.execute("INSERT OR REPLACE INTO session VALUES (1,?)",(json.dumps(data,allow_nan=False),))
         self.db.commit()
-    def reset(self, payload):
+    def reset(self,payload):
         with self.lock:
-            if self.running: raise ValueError("Pause before resetting")
-            mode=payload.get("mode","demo")
-            interval=payload.get("interval","5m")
-            if mode not in ("demo","live") or interval not in market.INTERVALS:
+            if self.running: raise ValueError("Stop before resetting")
+            mode=payload.get("mode","history" if self.history else "demo")
+            interval=payload.get("interval","4h" if mode=="history" else "5m")
+            if mode not in ("demo","live","history") or interval not in market.INTERVALS:
                 raise ValueError("Invalid feed or interval")
+            if mode=="history" and not self.history:
+                raise ValueError("Repository dataset unavailable")
             settings=Settings(**payload.get("settings",{}))
             self.settings=settings
             self.portfolio=Portfolio(settings)
-            self.mode,self.interval=mode,interval
+            self.mode,self.interval=mode,"4h" if mode=="history" else interval
+            self.cursor=self.REPLAY_WARMUP
             self.generation+=1
-            self.market_status="Paused"
-            self.error=self.last_update=None
+            self.market_status="Stopped"
+            self.error=self.last_update=self.market_price=None
             self.decision="HOLD"
+            self.signal_time=None
             self.indicators={}
             self.candles=[]
+            self.log("CONTROL",f"Paper account reset; {self.source()}; {settings.strategy}; {settings.capital:,.2f} USDT.")
+            self.preview()
             self.save()
-    def control(self, action):
+            self.wake.set()
+    def control(self,action):
         with self.lock:
             if action not in ("start","pause"): raise ValueError("Invalid action")
             if action=="start" and self.portfolio.state["halted"]: raise ValueError("Drawdown halt: reset required")
+            if action=="start" and self.mode=="history" and self.cursor>=len(self.history):
+                raise ValueError("Replay finished or unavailable: reset required")
             self.running=action=="start"
             self.generation+=1
-            self.market_status="Connecting" if self.running else "Paused"
+            self.market_status="Connecting" if self.running else "Stopped"
             self.error=None
+            self.log("CONTROL",f"{'START' if self.running else 'STOP'} — {self.source()}; {self.settings.strategy} strategy.")
+            self.save()
+            self.wake.set()
     def tick(self):
         with self.lock:
-            if not self.running: return
+            active=self.running
             mode,interval,gen=self.mode,self.interval,self.generation
+            cfg=self.settings
+            cursor=self.cursor
+            if not active and mode!="live": return
         try:
-            bars=market.candles(interval) if mode=="live" else market.demo(interval)
-            price=market.price() if mode=="live" else bars[-1].close
-            decision,ind=signal(bars,self.settings.strategy)
-            now=int(time.time()*1000)
+            if mode=="history":
+                if cursor>=len(self.history):
+                    with self.lock:
+                        if gen==self.generation:
+                            self.running=False
+                            self.market_status="Historical replay finished"
+                            self.log("CONTROL","Replay reached the final repository candle.")
+                            self.save()
+                    return
+                bars=self.history[max(0,cursor-500):cursor]
+                next_bar=self.history[cursor]
+                price=next_bar.open
+                now=next_bar.time
+            else:
+                bars=market.candles(interval) if mode=="live" else market.demo(interval)
+                price=market.price() if mode=="live" else bars[-1].close
+                now=int(time.time()*1000)
+            decision,ind=signal(bars,cfg.strategy)
             with self.lock:
-                if gen!=self.generation or not self.running: return
-                self.portfolio.step(price,decision,bars[-1].time,now)
-                self.save()
+                if gen!=self.generation or active!=self.running: return
+                self.market_price=price
+                self.signal_time=bars[-1].time
+                if mode=="history":
+                    self.log("DATA",f"Repository candle {iso(bars[-1].time)} closed at {bars[-1].close:,.2f} USDT; next open {price:,.2f}.")
+                else:
+                    self.log("DATA",f"{self.source()}: {price:,.2f} USDT; candle {iso(bars[-1].time)}; {len(bars)} completed bars.")
+                if active:
+                    self.log("SIGNAL",f"{decision} | {cfg.strategy} | RSI {ind.get('rsi',0):.2f} | EMA12 {ind.get('ema12',0):,.2f} | EMA26 {ind.get('ema26',0):,.2f} | MACD {ind.get('macd',0):.2f} / signal {ind.get('macd_signal',0):.2f} | cloud {ind.get('cloud_bottom',0):,.2f}–{ind.get('cloud_top',0):,.2f}.")
+                    count=len(self.portfolio.state["trades"])
+                    self.portfolio.step(price,decision,bars[-1].time,now)
+                    if mode=="history":
+                        self.portfolio.step(next_bar.close,"HOLD",bars[-1].time,now+1,False)
+                        self.cursor+=1
+                        bars=bars+[next_bar]
+                        self.market_price=next_bar.close
+                    new_trades=self.portfolio.state["trades"][count:]
+                    for t in new_trades:
+                        self.log("TRADE",f"PAPER {t['side']} {t['qty']:.8f} BTC @ {t['price']:,.2f} USDT — {t['reason']}; fee {t['fee']:.4f} USDT.")
+                    if not new_trades:
+                        state=self.portfolio.state
+                        if decision=="HOLD": reason="Strategy signal HOLD; no entry or exit."
+                        elif decision=="SELL" and not state["qty"]: reason="SELL signal but no BTC position to close; shorting disabled."
+                        elif decision=="BUY" and state["qty"]: reason="BUY signal but a long position is already open."
+                        elif decision=="BUY" and state["last_buy_bar"]==bars[-1].time: reason="Already evaluated an entry/exit on this candle."
+                        else: reason="Risk or position-size constraints blocked a fill."
+                        self.log("HOLD",reason+f" Cash {state['cash']:,.2f} USDT; position {state['qty']:.8f} BTC.")
                 self.candles=[asdict(c) for c in bars[-100:]]
                 self.decision,self.indicators=decision,ind
-                self.last_update=now
-                self.market_status="Live public data" if mode=="live" else "Synthetic demo data"
+                self.last_update=int(time.time()*1000)
+                self.market_status=self.source()+(" · running" if active else " · stopped, preview only")
                 self.error=None
                 if self.portfolio.state["halted"]:
                     self.running=False
                     self.market_status="Drawdown halted"
+                    self.log("RISK","Maximum drawdown reached. Paper trader stopped.")
+                elif mode=="history" and self.cursor>=len(self.history):
+                    self.running=False
+                    self.market_status="Historical replay finished"
+                    self.log("CONTROL","Replay reached the final repository candle.")
+                self.save()
         except Exception as e:
             with self.lock:
                 if gen==self.generation:
                     self.market_status="Feed unavailable · no trading"
                     self.error=str(e)[:300]
+                    self.log("ERROR",f"{self.source()} {self.error}; no new paper trade.")
+                    self.save()
     def loop(self):
         while not self.stop_event.is_set():
+            self.wake.clear()
             self.tick()
-            self.stop_event.wait(30)
+            self.wake.wait(5 if self.mode=="history" and self.running else 30)
     def status(self):
         with self.lock:
+            summary=self.portfolio.summary()
+            equity=self.portfolio.state["equity"][-500:]
+            if not equity:
+                t=self.candles[-1]["time"] if self.candles else int(time.time()*1000)
+                equity=[dict(time=t,value=summary["equity"])]
             return dict(running=self.running,mode=self.mode,interval=self.interval,
                         status=self.market_status,error=self.error,last_update=self.last_update,
-                        settings=asdict(self.settings),summary=self.portfolio.summary(),
-                        price=self.portfolio.state["last_price"],decision=self.decision,
-                        indicators=self.indicators,candles=self.candles,
-                        trades=self.portfolio.state["trades"][-100:],equity=self.portfolio.state["equity"][-500:])
+                        source=self.source(),signal_time=self.signal_time,market_time=self.candles[-1]["time"] if self.candles else None,
+                        replay=dict(cursor=self.cursor,total=len(self.history)) if self.mode=="history" else None,
+                        settings=asdict(self.settings),summary=summary,
+                        price=self.market_price if self.market_price is not None else self.portfolio.state["last_price"],
+                        decision=self.decision,indicators=self.indicators,candles=self.candles,
+                        trades=self.portfolio.state["trades"][-100:],equity=equity,events=self.events[-100:])
 
 def handler(service, password=None, username="trader"):
     expected = (username+":"+password).encode("utf-8") if password else None
@@ -157,10 +275,16 @@ def handler(service, password=None, username="trader"):
                 elif path=="/api/backtest":
                     mode=payload.get("mode","demo")
                     interval=payload.get("interval","5m")
-                    if mode not in ("demo","live") or interval not in market.INTERVALS: raise ValueError("Invalid feed or interval")
+                    if mode not in ("demo","live","history") or interval not in market.INTERVALS: raise ValueError("Invalid feed or interval")
                     settings=Settings(**payload.get("settings",{}))
-                    bars=market.candles(interval,1000) if mode=="live" else market.demo(interval,1000)
-                    return self.reply(backtest(bars,settings))
+                    bars=market.candles(interval,1000) if mode=="live" else service.history[-1000:] if mode=="history" else market.demo(interval,1000)
+                    with service.lock:
+                        service.log("BACKTEST",f"Backtest started: {mode}; {len(bars)} candles; {settings.strategy}.")
+                    result=backtest(bars,settings)
+                    with service.lock:
+                        service.log("BACKTEST",f"Backtest completed: {result['summary']['closed_trades']} exits; return {result['summary']['return_pct']:.2f}%.")
+                        service.save()
+                    return self.reply(result)
                 else: return self.reply({"error":"Not found"},404)
                 self.reply(service.status())
             except (ValueError,TypeError,KeyError) as e: self.reply({"error":str(e)},400)
@@ -190,6 +314,7 @@ def main():
     except KeyboardInterrupt: pass
     finally:
         service.stop_event.set()
+        service.wake.set()
         server.server_close()
         thread.join(timeout=25)
 

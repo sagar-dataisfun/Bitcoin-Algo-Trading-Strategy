@@ -48,7 +48,7 @@ def evaluate_ml(bars):
 def main():
     p=argparse.ArgumentParser();p.add_argument("--csv",type=Path,default=DEFAULT_CSV)
     p.add_argument("--demo",action="store_true");p.add_argument("--ml",action="store_true")
-    p.add_argument("--strategy",choices=["trend","ichimoku"],default="trend")
+    p.add_argument("--strategy",choices=["trend","ichimoku","notebook"],default="trend")
     p.add_argument("--limit",type=int,default=1000,help="Most recent rows; 0 for full CSV")
     args=p.parse_args()
     if args.limit<0: p.error("limit must be nonnegative")

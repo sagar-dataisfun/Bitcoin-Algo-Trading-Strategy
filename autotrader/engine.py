@@ -32,7 +32,7 @@ class Settings:
         if not (1 <= self.capital <= 1e9 and 0 < self.allocation <= 1 and
                 0 < self.stop < 1 and 0 < self.target <= 1 and
                 0 <= self.fee <= .05 and 0 <= self.slippage <= .05 and
-                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku")):
+                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook")):
             raise ValueError("Settings outside supported bounds")
 
 def ema(values, period):
@@ -75,6 +75,30 @@ def signal(candles, strategy="trend"):
     i = indicators(candles)
     if not i: return "HOLD", {}
     p = candles[-1].close
+    if strategy == "notebook":
+        # Adapt the original notebook's Tenkan 9 / Kijun 5 / Span B 10.
+        # The notebook uses future Chikou data and has an invalid exit expression.
+        # Replace the future comparison by a causal close-to-past-close comparison
+        # and omit the invalid expression rather than inventing a threshold.
+        def mid(end,n):
+            bars=candles[end-n:end]
+            return (max(c.high for c in bars)+min(c.low for c in bars))/2
+        n=len(candles)
+        tenkan,kijun=mid(n,9),mid(n,5)
+        a=(mid(n-5,9)+mid(n-5,5))/2
+        b=mid(n-5,10)
+        # Wilder-style RSI over observed prices only.
+        ds=[q.close-r.close for r,q in zip(candles,candles[1:])]
+        gain=sum(max(x,0) for x in ds[:14])/14
+        loss=sum(max(-x,0) for x in ds[:14])/14
+        for d in ds[14:]:
+            gain=(gain*13+max(d,0))/14
+            loss=(loss*13+max(-d,0))/14
+        rsi=100-100/(1+gain/loss) if loss else (100 if gain else 50)
+        i.update(tenkan=tenkan,kijun=kijun,cloud_top=max(a,b),cloud_bottom=min(a,b),rsi=rsi)
+        buy=(p>candles[-27].close and p>b and tenkan>kijun) or rsi>75
+        sell=p<a and p<b and tenkan<kijun and p<candles[-6].close
+        return ("BUY" if buy else "SELL" if sell else "HOLD"),i
     if strategy == "ichimoku":
         buy = p > i["cloud_top"] and i["tenkan"] > i["kijun"]
         sell = p < i["cloud_bottom"] or i["tenkan"] < i["kijun"]

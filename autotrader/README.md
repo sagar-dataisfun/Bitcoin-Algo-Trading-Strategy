@@ -11,15 +11,15 @@ cd autotrader
 python server.py
 ```
 
-Open http://127.0.0.1:8000. The server starts **paused**, with explicitly synthetic demo data selected. Click Start to run the simulation. For real public Binance price data, pause, select **Binance · live public data**, apply/reset the paper account, then Start. This does not place exchange orders or need credentials. API access depends on your region/network. No synthetic fallback is used when live data fails.
+Open http://127.0.0.1:8000. On a new account, the server starts **stopped**, previewing the original repository CSV (15,195 four-hour historical candles, 2018–2024). The initial 100 candles form a warm-up window. Click Start to replay one historical bar every five seconds. The historical price is not the live BTC price. For real public Binance price data, pause, select **Binance · live public data**, apply/reset the paper account, then Start. This does not place exchange orders or need credentials. API access depends on your region/network. No synthetic fallback is used when live data fails.
 
-The worker polls every 30 seconds independent of the open browser, while the Python server is running. Signals use completed candles; the simulated fill uses the fetched ticker with configurable slippage and fees. The dashboard refreshes every three seconds. SQLite saves balances, fills and history; restarting the process preserves the account but requires explicit Start. Pause stops all simulation activity, including risk evaluation; open paper positions are retained.
+The worker evaluates a repository candle every five seconds in replay mode and polls live or synthetic data every 30 seconds. Start/Stop wake the worker immediately. Replay uses completed-candle signals and next-bar open fills, followed by a close mark; live/synthetic mode uses the fetched/synthetic price with configurable slippage and fees. The dashboard shows timestamped data, signal, trade, hold, risk, control, error and backtest events. Live mode can preview data while stopped without placing paper orders. The dashboard refreshes every three seconds. SQLite saves balances, fills and history; restarting the process preserves the account but requires explicit Start. Stop pauses order simulation and risk evaluation; open paper positions are retained.
 
 ## Features
-- EMA/MACD/RSI or Ichimoku/RSI long-only strategies; Bollinger, ATR and volume indicators displayed.
+- Default adapted original notebook strategy, with Tenkan 9 / Kijun 5 / Span B 10, causal lag comparisons and Wilder-style RSI. The notebook contains a future-looking Chikou calculation and an invalid exit expression, so the adaptation avoids lookahead and omits the invalid condition. Original files are preserved. Standard EMA/MACD/RSI and Ichimoku/RSI strategies remain available.
 - Position size, estimated fees, slippage, stop-loss, take-profit and account peak drawdown halt.
 - Same-entry-bar restriction; no leverage, shorting or real money.
-- Live/demo dashboard, account controls, trade CSV export and 1,000-requested-candle backtest.
+- Historical/live/demo dashboard, immediate chart preview, Start/Stop controls, activity log, trade CSV export and 1,000-candle backtest.
 - Historical repository CSV backtest and optional Random Forest directional research.
 - Local database ignored by Git.
 
@@ -28,7 +28,7 @@ The worker polls every 30 seconds independent of the open browser, while the Pyt
 From the autotrader directory:
 
 ```bash
-python research.py --strategy ichimoku
+python research.py --strategy notebook
 python research.py --limit 0
 python research.py --demo
 ```
@@ -55,10 +55,10 @@ python -m unittest discover -s autotrader/tests -v
 
 ## Docker (optional)
 
-From autotrader directory:
+From repository root:
 
 ```bash
-docker build -t btc-autotrader .
+docker build -f autotrader/Dockerfile -t btc-autotrader .
 docker run --rm -p 127.0.0.1:8000:8000 -e PAPER_DASHBOARD_PASSWORD -v btc-paper:/data btc-autotrader
 ```
 
