@@ -1,5 +1,6 @@
 """Telegram outbox. Database operations share the trader lock, network calls do not."""
 import secrets
+import re
 import time
 import hashlib
 import json
@@ -35,6 +36,19 @@ class Alerts:
         if not self.token:
             self.last = 'Bot token missing in running service'
         service.db.execute('CREATE TABLE IF NOT EXISTS telegram (id INTEGER PRIMARY KEY, dest TEXT, body TEXT, attempts INTEGER DEFAULT 0)')
+
+    def prepare(self, supplied):
+        token=str(supplied).strip() or self.token
+        if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]{20,100}",token):
+            raise ValueError("Enter the bot token from BotFather")
+        self.validate(token)
+        with self.service.lock:
+            if self.enabled: raise ValueError("Already configured")
+            self.token=token
+            self.verified=True
+            result=self.challenge()
+            result["link"]="https://t.me/DesiBTCautotraderbot?start="+self.code
+            return result
 
     def validate(self, token):
         try:
@@ -75,10 +89,10 @@ class Alerts:
             code = self.code
         if not code:
             raise ValueError('Generate a pairing code first')
-        token = self.token or str(supplied).strip()
+        token = self.token
         if not token:
             raise ValueError('Enter your dedicated bot token')
-        self.validate(token)
+        if not self.verified or token!=self.token: self.validate(token)
         try:
             req = Request('https://api.telegram.org/bot'+token+'/getUpdates',data=b'limit=100')
             with urlopen(req, timeout=8) as response:
@@ -109,7 +123,7 @@ class Alerts:
 
     def status(self):
         count = self.service.db.execute('SELECT COUNT(*) FROM telegram WHERE dest=?', (self.dest,)).fetchone()[0]
-        return dict(enabled=self.enabled, verified=self.verified, token_present=bool(self.token),
+        return dict(enabled=self.enabled, chat_id=self.chat if self.enabled else None, verified=self.verified, token_present=bool(self.token),
                     persistent=self.persistent, pending=count, last=self.last, interval_seconds=60)
 
     def deliver(self):

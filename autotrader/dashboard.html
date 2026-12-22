@@ -23,7 +23,7 @@ h2{letter-spacing:-.35px;font-size:16px}.metric{font-size:clamp(18px,2.1vw,30px)
 #tradeState{margin-top:12px;padding:10px 14px;background:#0b1520;border-left:3px solid var(--gold);font-size:13px;line-height:1.55}
 @media(max-width:1000px){.columns{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:550px){main{padding:10px}.card{padding:12px}.grid{gap:8px}.bookrow{font-size:10px}.bookrow span,.bookrow small{padding:4px 1px}#marketChart{height:295px}h1{font-size:20px}.metric{font-size:17px}.legend-item{font-size:10px}.ohlc{font-size:11px}.grid small{font-size:10px}}
-</style></head><body><main>
+#heatGrid{display:grid;gap:2px;margin:9px 0}.heatCell{height:8px;border-radius:1px}#tgLink{display:inline-block;margin:10px 0}#optionMetrics strong{overflow-wrap:anywhere}</style></head><body><main>
 <header><div class="logo">₿</div><div><h1>BTC AutoTrader</h1><small>BTC / INR · Live paper-trading dashboard</small></div><div class="spacer"></div><span class="badge">PAPER ONLY</span><span class="badge" id="feed">Paused</span></header>
 <div class="grid">
 <div class="card"><small>Portfolio equity</small><div class="metric" id="equity">—</div><small>INR · simulated balance</small></div>
@@ -37,20 +37,25 @@ h2{letter-spacing:-.35px;font-size:16px}.metric{font-size:clamp(18px,2.1vw,30px)
 <p id="bookInfo" class="source-note" role="status">Waiting for a live quote…</p>
 <div id="bookBody" hidden><div class="row between depthHead"><strong class="green" id="bidShare"></strong><strong class="red" id="askShare"></strong></div>
 <div class="depthbar"><div id="bidBar"></div></div>
-<div class="bookrow"><small>Bid BTC</small><small>Bid ₹</small><small>Ask ₹</small><small>Ask BTC</small></div><div id="bookRows"></div></div>
+<div class="bookrow"><small>Bid BTC</small><small>Bid ₹</small><small>Ask ₹</small><small>Ask BTC</small></div><div id="bookRows"></div>
+<h3 style="margin-top:14px">Order imbalance over time</h3><div id="heatGrid" aria-label="Order imbalance by book level and time"></div><small id="heatLabel"></small><p class="source-note">Green = more bid size; red = more ask size. Best level at top. Up to 36 samples while this page is open; ranks move with market price.</p></div>
 <p class="source-note">Visible orders at up to 10 levels per side · INR conversion · bars show cumulative size. Resting orders can change before execution.</p></section>
+<section class="card section" id="intelPanel"><div class="row between"><h2>Market intelligence</h2><small id="intelStamp">Loading live analytics…</small></div>
+<div class="data" id="trendMetrics"></div><p class="source-note">15m and 1h completed-candle EMA 12/26 trends. Informational confirmation only.</p>
+<div class="row between" style="margin-top:16px"><h3>BTC perpetual futures</h3><small>Deribit · BTC-PERPETUAL</small></div><div class="data" id="futureMetrics"></div>
+<div class="row between" style="margin-top:16px"><h3>Options &amp; positioning</h3><small>Deribit · BTC options</small></div><div class="data" id="optionMetrics"></div>
+<p id="intelNote" class="source-note">Funding, basis and put/call ratios describe positioning and can diverge from price direction. No derivatives execution.</p></section>
 <section class="card section"><div class="row between"><h2>Trade log</h2><a class="button" href="/api/trades.csv">Export CSV</a></div><div class="tablewrap"><table><thead><tr><th>Time (local)</th><th>Side</th><th>Price (₹)</th><th>BTC</th><th>Fee (₹)</th><th>Realized P&L (₹)</th><th>Reason</th></tr></thead><tbody id="trades"></tbody></table></div></section>
 <section class="card section"><div class="row between"><h2>Portfolio history</h2><small>Marked equity · INR</small></div><canvas class="chart" id="equityChart" aria-label="Portfolio equity chart"></canvas></section>
 <section class="card"><div class="row between"><h2>Strategy indicators</h2><small id="signal-time">Signal candle —</small></div><div class="data" id="indicators"></div></section>
 </div><aside>
 <section class="card"><h2>Trading controls</h2><p class="muted" style="margin-top:8px">The worker runs independently of this browser while the server is running.</p><div class="row" style="margin-top:16px"><button class="primary" id="start">Start</button><button id="pause" class="danger">Stop</button></div><div class="status" id="status" role="status"></div><p class="source-note" id="source-note"></p><div class="data"><div><small>Available cash</small><strong id="cash">—</strong></div><div><small>BTC position</small><strong id="qty">—</strong></div></div></section>
 <section class="card section"><h2>Telegram trade alerts</h2><p class="source-note" id="tgStatus" role="status">Checking configuration…</p><div id="tgSetup" hidden>
-<p class="source-note">Use @DesiBTCautotraderbot. Pairing starts private one-minute updates and paper trade alerts for this server session.</p>
-<button id="tgCode">Pair private Telegram</button>
-<div id="tgForm" hidden><p class="source-note">Send this command privately to your new bot within 10 minutes</p>
-<code style="overflow-wrap:anywhere" id="tgCommand"></code>
-<label id="tgLabel">BotFather token · held in server memory until restart<input type="password" id="tgToken" autocomplete="off"></label>
-<button id="tgFind">Verify and start updates</button></div>
+<p class="source-note">Connect @DesiBTCautotraderbot to your private account. Updates every 60 seconds and on every paper fill.</p>
+<label id="tgLabel">BotFather token<input type="password" id="tgToken" autocomplete="off" placeholder="Paste bot token here"></label>
+<button id="tgCode" style="margin-top:10px">Connect Telegram</button>
+<div id="tgForm" hidden><a class="button" id="tgLink" target="_blank" rel="noopener noreferrer">Open Telegram &amp; tap Start</a>
+<p class="source-note">Waiting for your private chat… Leave this page open for up to 10 minutes. It will connect automatically.</p></div>
 <p class="source-note" role="status" id="tgResult"></p></div><p id="tgPersist" class="source-note"></p>
 <button disabled id="tgTest">Send test alert</button></section>
 <section class="card section"><h2>Entry checks</h2><p class="source-note" id="logic"></p><div id="checks"></div><p id="actionReason" class="source-note"></p><div class="data" id="position"></div><button id="testOrder" style="margin-top:14px">Test paper buy &amp; sell</button><p class="source-note" id="testOutput" role="status">Isolated test at one price. Your balance and trade log stay unchanged.</p></section>
@@ -90,25 +95,32 @@ function showExecution(s){
  for(const [label,n] of [['Entry',m.entry||null],['Stop',m.stop_price||null],['Target',m.target_price||null],['Realized P&L',m.realized],['Open P&L',m.unrealized],['Entry budget',m.entry_budget]]){let box=document.createElement('div'),a=document.createElement('small'),v=document.createElement('strong');a.textContent=label;v.textContent=n==null?'—':'₹'+num(n);box.append(a,v);pos.append(box)}
 }
 $('testOrder').onclick=async()=>{const button=$('testOrder');button.disabled=true;try{const r=await api('/api/test-fill',{});write('testOutput','Isolated test passed · Buy ₹'+num(r.trades[0].price)+' → Sell ₹'+num(r.trades[1].price)+' · Fees ₹'+num(r.summary.fees)+' · Net ₹'+num(r.summary.pnl)+' · Account unchanged.')}catch(e){write('testOutput',e.message)}finally{button.disabled=false}};
-$('tgCode').onclick=async()=>{try{
- const r=await api('/api/telegram-code',{});
- write('tgCommand',r.command);write('tgResult','');$('tgForm').hidden=false;$('tgLabel').hidden=!r.needsToken
-}catch(e){write('tgResult',e.message)}};
-$('tgFind').onclick=async()=>{try{
- const r=await api('/api/telegram-identify',{token:$('tgToken').value});
- $('tgForm').hidden=true;
- write('tgPersist','For automatic reconnection, save TELEGRAM_CHAT_ID = '+r.chatId+' and TELEGRAM_BOT_TOKEN in Render Environment.');refresh()
-}catch(e){write('tgResult',e.message)}finally{$('tgToken').value=''}};
+let pairTimer=null,pairBusy=false,pairUntil=0;
+function stopPair(){clearInterval(pairTimer);pairTimer=null;}
+async function pollPair(){
+ if(pairBusy)return;
+ if(Date.now()>pairUntil){stopPair();write('tgResult','Pairing expired. Connect again.');$('tgForm').hidden=true;return}
+ pairBusy=true;
+ try{await api('/api/telegram-identify',{});stopPair();$('tgForm').hidden=true;write('tgResult','Private chat connected. Sending first update…');await refresh()}
+ catch(e){write('tgResult',e.message.startsWith('No private match')?'Waiting for you to press Start in Telegram…':e.message)}
+ finally{pairBusy=false}
+}
+$('tgCode').onclick=async()=>{stopPair();$('tgCode').disabled=true;try{
+ const r=await api('/api/telegram-code',{token:$('tgToken').value});
+ $('tgLink').href=r.link;$('tgForm').hidden=false;write('tgResult','Bot verified. Open the link to finish pairing.');
+ pairUntil=Date.now()+600000;pairTimer=setInterval(pollPair,4000);
+}catch(e){write('tgResult',e.message)}finally{$('tgCode').disabled=false;$('tgToken').value=''}};
 $('tgTest').onclick=async()=>{ $('tgTest').disabled=true;try{apply(await api('/api/telegram-test',{}))}catch(e){write('tgStatus',e.message);$('tgTest').disabled=false} };
 function apply(s){
 const reload=!current||current.mode!==s.mode||!!current.error!==!!s.error||!current.fx&&s.fx;
-current=s;if(reload)loadBook();
+current=s;if(reload){loadBook();loadIntel();}
 $('signal').dataset.side=s.decision;
 write('desk',s.interval+' · '+form.elements.strategy.querySelector('option[value="'+s.settings.strategy+'"]')?.textContent);
 write('tradeState',!s.running?'Paused · Press Start to resume paper execution.':s.error?'Price feed unavailable · trading suspended':s.summary.qty?'Long '+num(s.summary.qty,8)+' BTC · Stop ₹'+num(s.summary.stop_price)+' · Target ₹'+num(s.summary.target_price):s.decision==='SELL'?'No BTC held · SELL only closes an existing position. Waiting for a BUY signal.':s.decision==='HOLD'?'No open position · Waiting for entry conditions on a completed candle.':'BUY signal · Check the activity log for the fill or risk decision.');
 
 const tg=s.telegram;
-$('tgSetup').hidden=tg.enabled;$('tgTest').disabled=!tg.enabled;
+$('tgSetup').hidden=tg.enabled;$('tgLabel').hidden=tg.token_present&&tg.verified;
+write('tgPersist',tg.enabled?(tg.persistent?'Configured in Render.':'Connected for this server session. To survive restarts, save TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID = '+tg.chat_id+' in Render Environment.'):'');$('tgTest').disabled=!tg.enabled;
 write('tgStatus',(tg.enabled?(tg.persistent?'Render settings':'Session only')+' · 60s updates + fills · '+tg.pending+' queued · ':'Off · ')+tg.last);
 showExecution(s);const m=s.summary;write('feed',s.mode==='history'?'HISTORICAL REPLAY':s.mode==='live'?(s.error?'LIVE FEED UNAVAILABLE':s.price==null?'CONNECTING TO KRAKEN':'KRAKEN LIVE'):'SYNTHETIC DEMO');write('equity','₹'+num(m.equity));write('pnl',(m.pnl>=0?'+₹':'−₹')+num(Math.abs(m.pnl)));$('pnl').className='metric '+(m.pnl>=0?'green':'red');write('return',pct(m.return_pct)+' total return');write('count',m.fills+' · '+m.closed_trades);write('win','Win rate '+(m.win_rate==null?'Not yet available':pct(m.win_rate)));write('drawdown',pct(m.max_drawdown));write('fees','Fees '+'₹'+num(m.fees));write('cash','₹'+num(m.cash));write('qty',num(m.qty,8));write('price',s.price==null?'—':'₹'+num(s.price));write('signal',s.decision);write('signal-time',s.signal_time?'Signal candle '+new Date(s.signal_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Signal candle —');write('last',s.last_update?(s.feed_stale?'STALE · last update ':'Updated ')+new Date(s.last_update).toLocaleString():'Waiting for live data');write('market-time',s.market_time?'Candle '+new Date(s.market_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Candle time —');write('source-note',s.replay?'Repository CSV · 4h candles · '+s.replay.cursor.toLocaleString()+' / '+s.replay.total.toLocaleString()+' bars · 1 bar / 5 sec':s.mode==='live'?'Kraken public BTC/USDT · refresh every 30 sec':'Synthetic data · refresh every 30 sec');write('status',s.status+(s.error?' — '+s.error:''));$('status').className='status '+(s.error?'error':'');$('start').disabled=s.running||m.halted;$('pause').disabled=!s.running;$('reset').disabled=s.running;
 if(!initialized){for(let [k,v] of Object.entries(s.settings)){if(form.elements[k])form.elements[k].value=['capital','strategy'].includes(k)?v:Number((v*100).toFixed(8))}form.elements.mode.value=s.mode;form.elements.interval.value=s.interval;syncInterval();initialized=true}
@@ -196,10 +208,50 @@ async function loadBook(){
  cell.textContent=v==null?'—':price?num(v*fx,0):num(v,5);
  if(price){cell.className=left?'green':'red';cell.style.background='linear-gradient(to '+(left?'left,#39cf9826 ':'right,#f2698026 ')+(100*(left?b:a)/Math.max(bid,ask))+'%,transparent 0)'}
  row.append(cell)});rows.append(row)}
- $('bookBody').hidden=false
+ heatUpdate(d);$('bookBody').hidden=false
  }catch(e){$('bookBody').hidden=true;write('bookInfo',e.message);write('bookStamp','Kraken · unavailable')}
  finally{bookBusy=false}
 }
+let intelBusy=false,lastHeat=null,heat=[];
+function metricGroup(id,pairs){const panel=$(id);panel.replaceChildren();for(const [label,value] of pairs){
+ const box=document.createElement('div'),a=document.createElement('small'),b=document.createElement('strong');
+ a.textContent=label;b.textContent=value;box.append(a,b);panel.append(box)
+}}
+async function loadIntel(){
+ if(intelBusy)return;intelBusy=true;
+ try{
+ if(current?.mode!=='live'){write('intelStamp','Live feed only');for(const id of ['trendMetrics','futureMetrics','optionMetrics'])metricGroup(id,[]);return}
+ const d=await api('/api/analytics'),f=d.futures||{},o=d.options||{};
+ write('intelStamp',new Date(d.fetched).toLocaleTimeString()+' · refresh 60s');
+ metricGroup('trendMetrics',['15m','1h'].map(k=>[k+' EMA trend',d[k]?.direction?d[k].direction+' · '+pct(d[k].ema_gap_pct):'Unavailable']));
+ metricGroup('futureMetrics',f.error?[['Feed status','Unavailable']]:[
+ ['Mark (USD)','$'+num(f.mark_usd)],['Index (USD)','$'+num(f.index_usd)],['8h funding',f.funding_8h==null?'—':num(f.funding_8h*100,4)+'%'],
+ ['Open interest (USD · 8h delay)','$'+num(f.open_interest_usd,0)],['Basis',pct(f.basis_pct)]]);
+ metricGroup('optionMetrics',o.error?[['Feed status','Unavailable']]:[
+ ['Put/call 24h volume',num(o.put_call_volume)],['Put/call OI · 8h delay',num(o.put_call_oi)],
+ ['Option contracts',num(o.contracts,0)],['Highest-volume call',o.instrument||'—'],
+ ['Implied volatility',pct(o.mark_iv)],...['delta','gamma','theta','vega'].map(k=>[k+' · selected call',num(o.greeks?.[k],4)])]);
+ }catch(e){write('intelStamp','Analytics unavailable');for(const id of ['trendMetrics','futureMetrics','optionMetrics'])metricGroup(id,[])}
+ finally{intelBusy=false}
+}
+function heatUpdate(d){
+ if(d.fetched===lastHeat)return;
+ lastHeat=d.fetched;heat.push({t:d.fetched,values:Array.from({length:10},(_,i)=>{
+ const b=d.bids[i]?.[1]||0,a=d.asks[i]?.[1]||0;
+ return b+a?(b-a)/(b+a):null
+ })});
+ heat=heat.slice(-36);
+ const el=$('heatGrid');el.replaceChildren();el.style.gridTemplateColumns='repeat(36, minmax(0, 1fr))';
+ for(let rank=0;rank<10;rank++)for(let j=0;j<36;j++){
+ const v=heat[j]?.values[rank],cell=document.createElement('div');
+ cell.className='heatCell';cell.style.background=v==null?'#162331':v>=0?'rgba(55,213,162,'+(.15+.85*v)+')':'rgba(255,100,133,'+(.15-.85*v)+')';
+ if(v!=null)cell.title=new Date(heat[j].t).toLocaleTimeString()+' · rank '+(rank+1)+' · imbalance '+num(100*v,1)+'%';
+ el.append(cell)
+ }
+ write('heatLabel',heat.length+' snapshots · '+new Date(heat[0].t).toLocaleTimeString()+' – '+new Date(heat.at(-1).t).toLocaleTimeString());
+}
+setInterval(loadIntel,60000);
+
 setInterval(loadBook,10000);
 $('overlays').onchange=draw;
 $('expand').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await $('chartPanel').requestFullscreen()};

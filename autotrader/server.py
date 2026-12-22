@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from engine import Portfolio, Settings, signal, backtest, iso, mark_bar
 from research import load_csv, DEFAULT_CSV
 import market, alerts
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT=Path(__file__).resolve().parent
 
@@ -36,6 +37,9 @@ class Service:
         self.depth_lock=threading.Lock()
         self.book=None
         self.book_next=0
+        self.analytics_lock=threading.Lock()
+        self.analytics_cache={}
+        self.analytics_next=0
         self.db=sqlite3.connect(path,check_same_thread=False)
         self.db.execute("CREATE TABLE IF NOT EXISTS session_inr (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
         row=self.db.execute("SELECT data FROM session_inr WHERE id=1").fetchone()
@@ -250,6 +254,20 @@ class Service:
                 self.book_next=time.monotonic()+10
             return self.book or dict(error="Kraken depth unavailable")
 
+    def analytics(self):
+        with self.analytics_lock:
+            if time.monotonic()>=self.analytics_next:
+                tasks={"futures":market.futures_metrics,"options":market.options_metrics,
+                       "15m":lambda:market.trend_metrics("15m"),"1h":lambda:market.trend_metrics("1h")}
+                def safe(fn):
+                    try: return fn()
+                    except Exception: return {"error":"Provider unavailable"}
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    self.analytics_cache=dict(zip(tasks,pool.map(safe,tasks.values())))
+                self.analytics_next=time.monotonic()+60
+                self.analytics_cache["fetched"]=int(time.time()*1000)
+            return self.analytics_cache
+
     def loop(self):
         while not self.stop_event.is_set():
             self.wake.clear()
@@ -306,6 +324,7 @@ def handler(service, password=None, username="trader"):
                 return
             if path=="/":
                 self.reply((ROOT/"dashboard.html").read_bytes(),mime="text/html; charset=utf-8")
+            elif path=="/api/analytics": self.reply(service.analytics())
             elif path=="/api/depth": self.reply(service.depth())
             elif path=="/api/status": self.reply(service.status())
             elif path=="/health": self.reply({"ok":True,"paper_only":True})
@@ -332,7 +351,7 @@ def handler(service, password=None, username="trader"):
                 if path=="/api/control": service.control(payload.get("action"))
                 elif path=="/api/reset": service.reset(payload)
                 elif path=="/api/telegram-code":
-                    return self.reply(service.alerts.challenge())
+                    return self.reply(service.alerts.prepare(payload.get("token","")))
                 elif path=="/api/telegram-identify":
                     return self.reply(service.alerts.identify(payload.get("token","")))
                 elif path=="/api/telegram-test":

@@ -39,6 +39,7 @@ class AlertsTests(unittest.TestCase):
         with patch.dict(os.environ, TELEGRAM_BOT_TOKEN='', TELEGRAM_CHAT_ID='-123'):
             a = alerts.Alerts(self.s)
         self.assertFalse(a.enabled)
+        a.token = 'test'
         cmd = a.challenge()['command']
         def reply(kind):
             return io.BytesIO(json.dumps({'result':[{'message':{'text':cmd,'chat':{'id':123,'type':kind},'from':{'id':123}}}]}).encode())

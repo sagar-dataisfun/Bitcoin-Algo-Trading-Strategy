@@ -115,3 +115,64 @@ def order_book():
     if result['bids'][0][0]>=result['asks'][0][0]:
         raise ValueError('Crossed book')
     return dict(**result, fetched=int(time.time()*1000))
+
+
+def deribit(method, **params):
+    url='https://www.deribit.com/api/v2/public/'+method+'?'+urlencode(params)
+    with urlopen(Request(url,headers={'User-Agent':'BTC-AutoTrader/1.2'}),timeout=7) as r:
+        payload=json.load(r)
+    if 'error' in payload:
+        raise ValueError('Deribit market data unavailable')
+    return payload['result']
+
+
+def finite(value):
+    try:
+        x=float(value)
+        return x if math.isfinite(x) else None
+    except (ValueError,TypeError):
+        return None
+
+
+def futures_metrics():
+    t=deribit('ticker',instrument_name='BTC-PERPETUAL')
+    mark,index=finite(t.get('mark_price')),finite(t.get('index_price'))
+    return dict(mark_usd=mark,index_usd=index,open_interest_usd=finite(t.get('open_interest')),
+                funding_8h=finite(t.get('funding_8h')), basis_pct=100*(mark/index-1) if mark and index else None,
+                fetched=int(time.time()*1000))
+
+
+def options_metrics():
+    rows=deribit('get_book_summary_by_currency',currency='BTC',kind='option')
+    usable=[]
+    for row in rows:
+        name=row.get('instrument_name','')
+        if name.endswith(('-P','-C')):
+            usable.append(row)
+    if not usable:
+        raise ValueError('No BTC options')
+    def total(field,side):
+        return sum(finite(r.get(field)) or 0 for r in usable if r['instrument_name'].endswith(side))
+    puts,calls=total('volume','-P'),total('volume','-C')
+    po,co=total('open_interest','-P'),total('open_interest','-C')
+    # Highest reported call volume for an identifiable contract, not a trade suggestion.
+    contract=max((r for r in usable if r['instrument_name'].endswith('-C')),key=lambda r:finite(r.get('volume')) or 0)
+    result=dict(put_call_volume=puts/calls if calls>0 else None,put_call_oi=po/co if co>0 else None,
+                contracts=len(usable),instrument=contract['instrument_name'],mark_iv=finite(contract.get('mark_iv')),
+                fetched=int(time.time()*1000))
+    try:
+        t=deribit('ticker',instrument_name=result['instrument'])
+        result['mark_iv']=finite(t.get('mark_iv'))
+        result['greeks']={k:finite(t.get('greeks',{}).get(k)) for k in ('delta','gamma','theta','vega')}
+    except Exception:
+        result['greeks']={}
+    return result
+
+
+def trend_metrics(interval):
+    from engine import ema
+    bars=candles(interval,200)
+    p=[b.close for b in bars]
+    fast,slow=ema(p,12)[-1],ema(p,26)[-1]
+    return dict(direction='Bullish' if fast>slow else 'Bearish' if fast<slow else 'Flat',
+                ema_gap_pct=100*(fast/slow-1),candle_time=bars[-1].time)
