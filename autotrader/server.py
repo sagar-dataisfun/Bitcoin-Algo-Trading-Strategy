@@ -63,6 +63,8 @@ class Service:
         self.mode=saved.get("mode","live")
         self.interval=saved.get("interval","4h" if self.mode=="history" else "5m")
         self.cursor=saved.get("cursor",self.REPLAY_WARMUP)
+        self.chart_cache={}
+        self.chart_locks={key:threading.Lock() for key in market.INTERVALS}
         self.fx=None
         self.checks=[]
         self.running=False
@@ -300,6 +302,26 @@ class Service:
                     self.error=str(e)[:300]
                     self.log("ERROR",f"{self.source()} {self.error}; no new paper trade.")
                     self.save()
+    def chart(self, interval):
+        """Read-only market data. No worker state or portfolio mutations."""
+        if interval not in self.chart_locks:
+            raise ValueError("Unsupported chart interval")
+        with self.chart_locks[interval]:
+            cached=self.chart_cache.get(interval)
+            if cached and time.monotonic()-cached[0]<20:
+                if cached[1] is None:
+                    raise ValueError("Market chart temporarily unavailable")
+                return cached[1]
+            try:
+                snap=market.live_snapshot(interval,100)
+                rows=[dict(asdict(bar),forming=bar is snap.forming)
+                      for bar in [*snap.completed[-99:],snap.forming]]
+            except Exception:
+                self.chart_cache[interval]=(time.monotonic(),None)
+                raise ValueError("Market chart temporarily unavailable") from None
+            self.chart_cache[interval]=(time.monotonic(),rows)
+            return rows
+
     def depth(self):
         # Independent of portfolio locking and the trading loop.
         with self.depth_lock:
@@ -391,6 +413,11 @@ def handler(service, password=None, username="trader"):
                 self.reply(html.encode(),mime="text/html; charset=utf-8")
             elif path=="/api/admin/status": self.reply(service.status() | {"public_telegram_linked":service.followers.ready})
             elif path=="/api/analytics": self.reply(service.analytics())
+            elif path.startswith("/api/chart/"):
+                try:
+                    self.reply(service.chart(path[len("/api/chart/"):]))
+                except ValueError as exc:
+                    self.reply({"error":str(exc)},503 if "unavailable" in str(exc) else 400)
             elif path=="/api/depth": self.reply(service.depth())
             elif path=="/api/status": self.reply(self.public_status())
             elif path=="/health": self.reply({"ok":True,"paper_only":True})
