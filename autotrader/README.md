@@ -1,6 +1,6 @@
 # BTC AutoTrader
 
-An independent **paper-only** Bitcoin spot trader for research and testing. The original repository notebook and historical dataset are unchanged. All values are denominated in USDT (not INR or USD). No real orders, API keys, paid services, or leverage are supported.
+An independent **paper-only** Bitcoin spot trader for research and testing. The original repository notebook and historical dataset are unchanged. The dashboard starts a separate ₹1,00,000 INR simulation. Live BTC/USDT candles are translated using the latest Coinbase USDT/INR reference rate, with CoinGecko fallback. Each chart applies one rate across its window. Each fill retains the INR value at execution. A failed quote blocks simulation ticks. Historical replay and synthetic mode use a fixed illustrative ₹90 per USDT. CLI research runs in source quote units. No real orders, API keys, paid services, or leverage are supported.
 
 ## Run locally (Windows / macOS / Linux)
 
@@ -33,7 +33,7 @@ python research.py --limit 0
 python research.py --demo
 ```
 
-The CSV datetime column is interpreted as UTC. Rows must have unique ascending timestamps. The included dataset is historical, not current. The default run uses the latest 1,000 rows; use --limit 0 for the full CSV. Backtesting enters using the previous completed candle signal and next candle open; risk is evaluated at sampled open and close only. Benchmark is a simple unfee-adjusted buy-and-hold return over the evaluated period. Ending open positions are marked at the last close, not liquidated.
+The CSV datetime column is interpreted as UTC. Rows must have unique ascending timestamps. The included dataset is historical, not current. The default run uses the latest 1,000 rows; use --limit 0 for the full CSV. Backtesting enters using the previous completed candle signal and next candle open; risk uses the open, then the candle range (stop first if both touched), then close. Benchmark is a simple unfee-adjusted buy-and-hold return over the evaluated period. Ending open positions are marked at the last close, not liquidated.
 
 Optional separate ML evaluation (not used for orders):
 
@@ -81,3 +81,18 @@ Free Render services sleep after inactivity and their local filesystem is epheme
 ## Limitations
 
 Polling and candle sampling can miss price moves. There is no order book, partial-fill, market-impact, taxes or true execution simulation. A stop or drawdown threshold is not a guarantee; fills may be worse. State is stored as a single SQLite JSON snapshot and is not optimized for indefinite high-volume operation. Strategies and settings are illustrative, not investment recommendations. Past or simulated returns cannot establish future returns.
+
+
+## Execution audit
+
+Entry checks show the last completed candle. A signal can stay unchanged across ten 30-second polls of a five-minute candle. A sell signal with no position cannot open a short. Only a BUY can open the single allowed position. The isolated diagnostic uses a temporary account with the same settings and one reference price. Its two forced test fills never enter session history. The test does not validate a strategy.
+
+Run python compare.py from autotrader to compare fixed rules with 10% allocation, 0.10% per-side fees and 0.05% per-side slippage. Each window starts fresh with 78 warmup bars. Historical results below use the repository CSV. Returns are on total account equity in source quote units, before taxes, with no historical FX changes. These comparisons are descriptive, with no parameter optimization or independent forward validation.
+
+| Four-hour window | Notebook | EMA trend | Ichimoku | 20-bar breakout |
+| --- | ---: | ---: | ---: | ---: |
+| 2018–2020 | -0.446% | -3.537% | +3.487% | +0.928% |
+| 2021–2022 | -3.217% | -6.923% | -9.727% | -1.254% |
+| 2023–10 Dec 2024 | +3.879% | -3.819% | -3.831% | +2.925% |
+
+The breakout option requires a close above the preceding 20 highs, positive EMA alignment and at least average volume. A close below the prior 10 lows is its strategy exit. Live risk checks use sampled prices, so between-poll moves can be missed. Backtests assume next-open execution and idealized barrier fills with slippage. There is no assurance of profitability.

@@ -27,11 +27,11 @@ class LiveTests(unittest.TestCase):
         snapshot=self.make_snapshot()
         s=Service(":memory:")
         self.assertEqual(s.mode,"live")
-        with patch("market.live_snapshot",return_value=snapshot):
+        with patch("market.live_snapshot",return_value=snapshot), patch("market.inr_rate",return_value=(92,1,"test")):
             s.tick()
             before=s.status()
             self.assertFalse(before["running"])
-            self.assertEqual(before["price"],200)
+            self.assertEqual(before["price"],18400)
             self.assertTrue(before["candles"][-1]["forming"])
             self.assertEqual(before["signal_time"],snapshot.completed[-1].time)
             self.assertFalse(before["trades"])

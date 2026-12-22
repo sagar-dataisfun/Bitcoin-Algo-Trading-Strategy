@@ -67,3 +67,37 @@ def demo(interval="5m",limit=500,now=None):
         close=o+50*rng.uniform(-1,1)
         result.append(Candle(t,o,max(o,close)+40,min(o,close)-40,close,20+rng.random()*10))
     return result
+
+# One shared quote per minute. No real exchange order or account access.
+import threading
+_rate_lock=threading.Lock()
+_rate=None
+
+def inr_rate():
+    global _rate
+    with _rate_lock:
+        now=time.time()
+        if _rate and 0<=now-_rate[1]<60:
+            return _rate
+        errors=[]
+        for name,url in [
+            ("Coinbase","https://api.coinbase.com/v2/exchange-rates?currency=USDT"),
+            ("CoinGecko","https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=inr&include_last_updated_at=true")]:
+            try:
+                with urlopen(Request(url,headers={"User-Agent":"BTC-AutoTrader/1.2"}),timeout=5) as r:
+                    raw=json.load(r)
+                if name=="Coinbase":
+                    if raw["data"]["currency"]!="USDT": raise ValueError("Wrong FX pair")
+                    rate=float(raw["data"]["rates"]["INR"])
+                else:
+                    if not -30<=now-raw["tether"]["last_updated_at"]<=600: raise ValueError("Stale quote")
+                    rate=float(raw["tether"]["inr"])
+                if not math.isfinite(rate) or rate<=0: raise ValueError("Invalid conversion")
+                _rate=(rate,now,name)
+                return _rate
+            except Exception as exc:
+                errors.append(name+" "+str(exc)[:80])
+        raise ValueError("INR feed unavailable. "+" / ".join(errors))
+
+def convert(bar,rate):
+    return Candle(bar.time,bar.open*rate,bar.high*rate,bar.low*rate,bar.close*rate,bar.volume)

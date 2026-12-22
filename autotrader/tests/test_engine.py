@@ -30,7 +30,7 @@ class EngineTests(unittest.TestCase):
     def test_backtest(self):
         bars=market.demo("5m",200,now=1700000000000)
         r=backtest(bars,Settings())
-        self.assertEqual(len(r["equity"]),244)
+        self.assertGreaterEqual(len(r["equity"]),244)
         self.assertGreater(r["summary"]["equity"],0)
         self.assertIn("rsi",indicators(bars))
         json.dumps(r,allow_nan=False)

@@ -1,4 +1,4 @@
-"""Pure paper-trading engine. Prices and balances are in USDT."""
+"""Pure paper-trading engine. All inputs must use the same quote currency."""
 from dataclasses import dataclass, asdict
 import math
 import statistics
@@ -32,7 +32,7 @@ class Settings:
         if not (1 <= self.capital <= 1e9 and 0 < self.allocation <= 1 and
                 0 < self.stop < 1 and 0 < self.target <= 1 and
                 0 <= self.fee <= .05 and 0 <= self.slippage <= .05 and
-                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook")):
+                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook","breakout")):
             raise ValueError("Settings outside supported bounds")
 
 def ema(values, period):
@@ -75,6 +75,12 @@ def signal(candles, strategy="trend"):
     i = indicators(candles)
     if not i: return "HOLD", {}
     p = candles[-1].close
+    if strategy=="breakout":
+        ceiling=max(b.high for b in candles[-21:-1])
+        floor=min(b.low for b in candles[-11:-1])
+        i.update(ceiling=ceiling,floor=floor)
+        buy=p>ceiling and i["ema12"]>i["ema26"] and i["volume_ratio"]>=1
+        return ("SELL" if p<floor else "BUY" if buy else "HOLD"),i
     if strategy == "notebook":
         # Adapt the original notebook's Tenkan 9 / Kijun 5 / Span B 10.
         # The notebook uses future Chikou data and has an invalid exit expression.
@@ -95,7 +101,7 @@ def signal(candles, strategy="trend"):
             gain=(gain*13+max(d,0))/14
             loss=(loss*13+max(-d,0))/14
         rsi=100-100/(1+gain/loss) if loss else (100 if gain else 50)
-        i.update(tenkan=tenkan,kijun=kijun,cloud_top=max(a,b),cloud_bottom=min(a,b),rsi=rsi)
+        i.update(span_b=b,prior26=candles[-27].close,tenkan=tenkan,kijun=kijun,cloud_top=max(a,b),cloud_bottom=min(a,b),rsi=rsi)
         buy=(p>candles[-27].close and p>b and tenkan>kijun) or rsi>75
         sell=p<a and p<b and tenkan<kijun and p<candles[-6].close
         return ("BUY" if buy else "SELL" if sell else "HOLD"),i
@@ -178,10 +184,22 @@ def backtest(candles, settings):
         decision,_=signal(history,settings.strategy)
         c=candles[j]
         p.step(c.open,decision,history[-1].time,c.time)
-        # Mark at close and evaluate risk; no same-bar signal-driven re-entry.
-        p.step(c.close,"HOLD",history[-1].time,c.time+1,False)
+        mark_bar(p,c,history[-1].time)
     return dict(summary=p.summary(),trades=p.state["trades"],equity=p.state["equity"],
                 benchmark_pct=100*(candles[-1].close/candles[78].open-1))
 
 def iso(ms):
     return datetime.fromtimestamp(ms/1000,timezone.utc).isoformat()
+
+
+def mark_bar(p,c,bar):
+    settings=p.settings
+    # If both barriers were touched, assume stop first (unknown intrabar path).
+    entry=p.state["entry"]
+    if entry:
+        stop=entry*(1-settings.stop)
+        target=entry*(1+settings.target)
+        barrier=stop if c.low<=stop else target if c.high>=target else None
+        if barrier is not None:
+            p.step(barrier,"HOLD",bar,c.time+1,False)
+    p.step(c.close,"HOLD",bar,c.time+2,False)

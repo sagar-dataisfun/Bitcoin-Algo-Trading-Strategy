@@ -4,19 +4,32 @@ from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
-from engine import Portfolio, Settings, signal, backtest, iso
+from engine import Portfolio, Settings, signal, backtest, iso, mark_bar
 from research import load_csv, DEFAULT_CSV
 import market
 
 ROOT=Path(__file__).resolve().parent
+
+def explain(strategy,i,close):
+    def check(label,a,b):
+        return dict(label=label,passed=a>b,values=f"{a:,.2f} > {b:,.2f}")
+    if strategy=="notebook":
+        return [check("Close above 26 bars ago",close,i["prior26"]),check("Close above Span B",close,i["span_b"]),
+                check("Tenkan above Kijun",i["tenkan"],i["kijun"]),check("Alternative entry · RSI above 75",i["rsi"],75)]
+    if strategy=="breakout":
+        return [check("20-bar breakout",close,i["ceiling"]),check("EMA 12 above EMA 26",i["ema12"],i["ema26"]),
+                dict(label="Volume at least average",passed=i["volume_ratio"]>=1,values=f"{i['volume_ratio']:.2f}×")]
+    checks=[check("Close above cloud",close,i["cloud_top"]),check("Tenkan above Kijun",i["tenkan"],i["kijun"])] if strategy=="ichimoku" else [
+        check("EMA 12 above EMA 26",i["ema12"],i["ema26"]),check("MACD above signal",i["macd"],i["macd_signal"])]
+    return checks+[dict(label="RSI within 45–70",passed=45<=i["rsi"]<=70,values=f"{i['rsi']:.2f}")]
 
 class Service:
     REPLAY_WARMUP=100
     def __init__(self, path):
         self.lock=threading.RLock()
         self.db=sqlite3.connect(path,check_same_thread=False)
-        self.db.execute("CREATE TABLE IF NOT EXISTS session (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
-        row=self.db.execute("SELECT data FROM session WHERE id=1").fetchone()
+        self.db.execute("CREATE TABLE IF NOT EXISTS session_inr (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
+        row=self.db.execute("SELECT data FROM session_inr WHERE id=1").fetchone()
         saved=json.loads(row[0]) if row else {}
         self.history=[]
         self.history_error=None
@@ -27,11 +40,13 @@ class Service:
         except Exception as e:
             self.history=[]
             self.history_error=str(e)[:200]
-        self.settings=Settings(**saved.get("settings",{"strategy":"notebook"}))
+        self.settings=Settings(**saved.get("settings",{"strategy":"notebook","capital":100000}))
         self.portfolio=Portfolio(self.settings,saved.get("portfolio"))
         self.mode=saved.get("mode","live")
         self.interval=saved.get("interval","4h" if self.mode=="history" else "5m")
         self.cursor=saved.get("cursor",self.REPLAY_WARMUP)
+        self.fx=None
+        self.checks=[]
         self.running=False
         self.generation=0
         self.market_status="Stopped"
@@ -69,18 +84,21 @@ class Service:
         else:
             bars=market.demo(self.interval)
         if bars:
+            self.fx=(90,0,"Fixed simulation rate")
+            bars=[market.convert(b,90) for b in bars]
             self.decision,self.indicators=signal(bars,self.settings.strategy)
             self.signal_time=bars[-1].time
+            self.checks=explain(self.settings.strategy,self.indicators,bars[-1].close)
             self.market_price=bars[-1].close
             self.candles=[asdict(c) for c in bars[-100:]]
             self.last_update=int(time.time()*1000)
-            self.log("DATA",f"Preview: {len(bars)} {self.source()} candles; last candle {iso(bars[-1].time)}; close {bars[-1].close:,.2f} USDT.")
+            self.log("DATA",f"Preview: {len(bars)} {self.source()} candles; last candle {iso(bars[-1].time)}; close {bars[-1].close:,.2f} INR.")
     def source(self):
         return {"live":"Kraken BTC/USDT live","demo":"Synthetic demo","history":"Repository historical replay"}[self.mode]
     def save(self):
         data=dict(settings=asdict(self.settings),portfolio=self.portfolio.state,
                   mode=self.mode,interval=self.interval,cursor=self.cursor,events=self.events)
-        self.db.execute("INSERT OR REPLACE INTO session VALUES (1,?)",(json.dumps(data,allow_nan=False),))
+        self.db.execute("INSERT OR REPLACE INTO session_inr VALUES (1,?)",(json.dumps(data,allow_nan=False),))
         self.db.commit()
     def reset(self,payload):
         with self.lock:
@@ -98,12 +116,13 @@ class Service:
             self.cursor=self.REPLAY_WARMUP
             self.generation+=1
             self.market_status="Stopped"
-            self.error=self.last_update=self.market_price=None
+            self.error=self.last_update=self.market_price=self.fx=None
+            self.checks=[]
             self.decision="HOLD"
             self.signal_time=None
             self.indicators={}
             self.candles=[]
-            self.log("CONTROL",f"Paper account reset; {self.source()}; {settings.strategy}; {settings.capital:,.2f} USDT.")
+            self.log("CONTROL",f"Paper account reset; {self.source()}; {settings.strategy}; {settings.capital:,.2f} INR.")
             self.preview()
             self.save()
             self.wake.set()
@@ -150,28 +169,35 @@ class Service:
                 bars=market.demo(interval)
                 price=bars[-1].close
                 now=int(time.time()*1000)
+            fx=market.inr_rate() if mode=="live" else (90,0,"Fixed simulation rate")
+            rate=fx[0]
+            bars=[market.convert(b,rate) for b in bars]
+            price*=rate
+            if mode=="history": next_bar=market.convert(next_bar,rate)
             decision,ind=signal(bars,cfg.strategy)
             with self.lock:
                 if gen!=self.generation or active!=self.running: return
+                self.fx=fx
+                self.checks=explain(cfg.strategy,ind,bars[-1].close)
                 self.market_price=price
                 self.signal_time=bars[-1].time
                 if mode=="history":
-                    self.log("DATA",f"Repository candle {iso(bars[-1].time)} closed at {bars[-1].close:,.2f} USDT; next open {price:,.2f}.")
+                    self.log("DATA",f"Repository candle {iso(bars[-1].time)} closed at {bars[-1].close:,.2f} INR; next open {price:,.2f}.")
                 else:
-                    self.log("DATA",f"{self.source()}: {price:,.2f} USDT; latest completed candle {iso(bars[-1].time)}; {len(bars)} completed bars.")
+                    self.log("DATA",f"{self.source()}: {price:,.2f} INR; latest completed candle {iso(bars[-1].time)}; {len(bars)} completed bars.")
                 if active:
                     self.log("SIGNAL",f"{decision} | {cfg.strategy} | RSI {ind.get('rsi',0):.2f} | EMA12 {ind.get('ema12',0):,.2f} | EMA26 {ind.get('ema26',0):,.2f} | MACD {ind.get('macd',0):.2f} / signal {ind.get('macd_signal',0):.2f} | cloud {ind.get('cloud_bottom',0):,.2f}–{ind.get('cloud_top',0):,.2f}.")
                     count=len(self.portfolio.state["trades"])
                     self.portfolio.step(price,decision,bars[-1].time,now)
                     if mode=="history":
-                        self.portfolio.step(next_bar.close,"HOLD",bars[-1].time,now+1,False)
+                        mark_bar(self.portfolio,next_bar,bars[-1].time)
                         self.cursor+=1
                         bars=bars+[next_bar]
                         self.market_price=next_bar.close
                     new_trades=self.portfolio.state["trades"][count:]
                     for t in new_trades:
                         t["candle_time"]=(snapshot.forming.time if mode=="live" else next_bar.time if mode=="history" else bars[-1].time)
-                        self.log("TRADE",f"PAPER {t['side']} {t['qty']:.8f} BTC @ {t['price']:,.2f} USDT — {t['reason']}; fee {t['fee']:.4f} USDT.")
+                        self.log("TRADE",f"PAPER {t['side']} {t['qty']:.8f} BTC @ {t['price']:,.2f} INR — {t['reason']}; fee {t['fee']:.4f} INR.")
                     if not new_trades:
                         state=self.portfolio.state
                         if decision=="HOLD": reason="Strategy signal HOLD; no entry or exit."
@@ -179,9 +205,9 @@ class Service:
                         elif decision=="BUY" and state["qty"]: reason="BUY signal but a long position is already open."
                         elif decision=="BUY" and state["last_buy_bar"]==bars[-1].time: reason="Already evaluated an entry/exit on this candle."
                         else: reason="Risk or position-size constraints blocked a fill."
-                        self.log("HOLD",reason+f" Cash {state['cash']:,.2f} USDT; position {state['qty']:.8f} BTC.")
-                display_bars=bars[-99:]+[snapshot.forming] if mode=="live" else bars[-100:]
-                self.candles=[dict(asdict(c),forming=(mode=="live" and c is snapshot.forming)) for c in display_bars]
+                        self.log("HOLD",reason+f" Cash {state['cash']:,.2f} INR; position {state['qty']:.8f} BTC.")
+                display_bars=bars[-99:]+[market.convert(snapshot.forming,rate)] if mode=="live" else bars[-100:]
+                self.candles=[dict(asdict(c),forming=(mode=="live" and c.time==snapshot.forming.time)) for c in display_bars]
                 self.decision,self.indicators=decision,ind
                 self.last_update=int(time.time()*1000)
                 self.market_status=self.source()+(" · running" if active else " · stopped, preview only")
@@ -214,7 +240,10 @@ class Service:
             if not equity:
                 t=self.candles[-1]["time"] if self.candles else int(time.time()*1000)
                 equity=[dict(time=t,value=summary["equity"])]
-            return dict(running=self.running,mode=self.mode,interval=self.interval,
+            state=self.portfolio.state
+            summary.update(fills=len(state["trades"]),unrealized=summary["pnl"]-summary["realized"],
+                           stop_price=state["entry"]*(1-self.settings.stop),target_price=state["entry"]*(1+self.settings.target))
+            return dict(currency="INR",fx=self.fx,checks=self.checks,running=self.running,mode=self.mode,interval=self.interval,
                         status=self.market_status,error=self.error,last_update=self.last_update,feed_stale=bool(self.error),
                         source=self.source(),signal_time=self.signal_time,market_time=self.candles[-1]["time"] if self.candles else None,
                         replay=dict(cursor=self.cursor,total=len(self.history)) if self.mode=="history" else None,
@@ -261,7 +290,7 @@ def handler(service, password=None, username="trader"):
                 with service.lock: trades=list(service.portfolio.state["trades"])
                 out=io.StringIO()
                 w=csv.DictWriter(out,fieldnames=["time","side","price","qty","fee","pnl","reason","candle_time"])
-                w.writeheader();w.writerows(trades)
+                out.write("time,side,price_inr,qty_btc,fee_inr,pnl_inr,reason,candle_time\r\n");w.writerows(trades)
                 self.reply(out.getvalue().encode(),mime="text/csv",extra={"Content-Disposition":"attachment; filename=paper-trades.csv"})
             else: self.reply({"error":"Not found"},404)
         def do_POST(self):
@@ -279,6 +308,16 @@ def handler(service, password=None, username="trader"):
                 path=urlparse(self.path).path
                 if path=="/api/control": service.control(payload.get("action"))
                 elif path=="/api/reset": service.reset(payload)
+                elif path=="/api/test-fill":
+                    with service.lock:
+                        if not service.market_price or service.error: raise ValueError("Waiting for a valid price")
+                        test=Portfolio(service.settings)
+                        now=int(time.time()*1000)
+                        for offset,side in enumerate(("BUY","SELL")):
+                            test.step(service.market_price,side,now+offset,now+offset)
+                        if len(test.state["trades"])!=2: raise ValueError("Test failed. Check allocation and available capital.")
+                        service.log("TEST","Isolated BUY and SELL passed. Paper account unchanged.")
+                        return self.reply(dict(trades=test.state["trades"],summary=test.summary()))
                 elif path=="/api/backtest":
                     mode=payload.get("mode","demo")
                     interval=payload.get("interval","5m")
@@ -287,7 +326,9 @@ def handler(service, password=None, username="trader"):
                     bars=market.candles(interval,1000) if mode=="live" else service.history[-1000:] if mode=="history" else market.demo(interval,1000)
                     with service.lock:
                         service.log("BACKTEST",f"Backtest started: {mode}; {len(bars)} candles; {settings.strategy}.")
-                    result=backtest(bars,settings)
+                    rate=market.inr_rate()[0] if mode=="live" else 90
+                    result=backtest([market.convert(b,rate) for b in bars],settings)
+                    result.update(candles_used=len(bars),rate=rate,currency="INR")
                     with service.lock:
                         service.log("BACKTEST",f"Backtest completed: {result['summary']['closed_trades']} exits; return {result['summary']['return_pct']:.2f}%.")
                         service.save()
