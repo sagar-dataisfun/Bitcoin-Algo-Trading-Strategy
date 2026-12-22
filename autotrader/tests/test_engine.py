@@ -40,7 +40,7 @@ class EngineTests(unittest.TestCase):
     def test_persistence_and_pause(self):
         with tempfile.TemporaryDirectory() as d:
             path=pathlib.Path(d)/"test.sqlite3"
-            s=Service(path);s.control("start");s.tick()
+            s=Service(path);s.reset({"mode":"demo"});s.control("start");s.tick()
             self.assertIsNotNone(s.status()["last_update"])
             s.control("pause");n=len(s.portfolio.state["equity"]);s.tick()
             self.assertEqual(n,len(s.portfolio.state["equity"]))
@@ -49,7 +49,7 @@ class EngineTests(unittest.TestCase):
             r.db.close()
     def test_live_failure_no_trade(self):
         s=Service(":memory:");s.reset({"mode":"live"});s.control("start")
-        with patch("market.candles",side_effect=OSError("network")): s.tick()
+        with patch("market.live_snapshot",side_effect=OSError("network")): s.tick()
         self.assertEqual(s.status()["summary"]["equity"],1000)
         self.assertIn("no trading",s.status()["status"]);s.db.close()
 

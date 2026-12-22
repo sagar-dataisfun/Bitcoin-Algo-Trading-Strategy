@@ -23,6 +23,7 @@ class HTTPTests(unittest.TestCase):
     def test_dashboard_and_controls(self):
         self.assertIn(b"BTC AutoTrader",self.get("/"))
         self.assertTrue(json.loads(self.get("/health"))["paper_only"])
+        self.post("/api/reset",{"mode":"demo"})
         self.assertTrue(self.post("/api/control",{"action":"start"})["running"])
         self.service.tick()
         self.assertIsNotNone(json.loads(self.get("/api/status"))["last_update"])

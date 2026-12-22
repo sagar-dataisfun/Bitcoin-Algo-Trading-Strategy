@@ -10,6 +10,7 @@ class ReplayTests(unittest.TestCase):
         bars=market.demo("4h",250,now=1700000000000)
         with patch("server.load_csv",return_value=bars):
             s=Service(":memory:")
+            s.reset({"mode":"history","settings":{"strategy":"notebook"}})
             self.assertEqual(s.status()["mode"],"history")
             self.assertEqual(s.status()["price"],bars[99].close)
             self.assertEqual(len(s.status()["candles"]),100)
@@ -29,10 +30,10 @@ class ReplayTests(unittest.TestCase):
             s.tick()
             self.assertEqual(s.status()["replay"]["cursor"],101)
             s.db.close()
-    def test_demo_fallback_explicit_when_file_missing(self):
+    def test_history_missing_does_not_disable_live(self):
         with patch("server.load_csv",side_effect=OSError("missing CSV")):
             s=Service(":memory:")
-            self.assertEqual(s.mode,"demo")
+            self.assertEqual(s.mode,"live")
             self.assertTrue(any(e["kind"]=="ERROR" for e in s.status()["events"]))
             s.db.close()
     def test_notebook_signal_valid(self):

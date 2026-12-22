@@ -1,32 +1,59 @@
-"""Read-only public spot data; no exchange credentials or order endpoint."""
+"""Public Kraken spot BTC/USDT market data; no auth or order endpoints."""
 import json, math, time, random
+from dataclasses import dataclass
 from urllib.request import Request,urlopen
+from urllib.parse import urlencode
 from engine import Candle
 
-BASE="https://data-api.binance.vision/api/v3"
+BASE="https://api.kraken.com/0/public"
+PAIR="XBTUSDT"  # Kraken's symbol for BTC/USDT
 INTERVALS={"1m":60_000,"5m":300_000,"15m":900_000,"1h":3_600_000,"4h":14_400_000}
 
-def get(path):
-    with urlopen(Request(BASE+path,headers={"User-Agent":"BTC-AutoTrader/1.0"}),timeout=10) as r:
-        return json.load(r)
+@dataclass(frozen=True)
+class Snapshot:
+    completed: list
+    forming: Candle
+    price: float
+
+def get(path,params=None):
+    url=BASE+path+("?"+urlencode(params) if params else "")
+    with urlopen(Request(url,headers={"User-Agent":"BTC-AutoTrader/1.1"}),timeout=10) as r:
+        payload=json.load(r)
+    if payload.get("error"): raise ValueError("Kraken: "+", ".join(map(str,payload["error"])))
+    return payload["result"]
+
+def live_snapshot(interval="5m",limit=500):
+    """Fetch public OHLC. Kraken's final row is the uncommitted current bar.
+    Use it for display/mark price only, never for strategy signals.
+    Historical limit is imposed by Kraken (up to 720 completed bars).
+    """
+    if interval not in INTERVALS or not 79<=limit<=1000: raise ValueError("Invalid request")
+    step=INTERVALS[interval]
+    result=get("/OHLC",{"pair":PAIR,"interval":step//60_000})
+    rows=[v for k,v in result.items() if k!="last"]
+    if len(rows)!=1 or not rows[0]: raise ValueError("Missing BTC/USDT candle data")
+    candles=[]
+    for row in rows[0]:
+        candle=Candle(int(row[0])*1000,*map(float,row[1:5]),float(row[6]))
+        vals=(candle.open,candle.high,candle.low,candle.close)
+        if (not all(math.isfinite(v) and v>0 for v in vals) or
+            candle.high<max(candle.open,candle.close) or candle.low>min(candle.open,candle.close) or
+            not math.isfinite(candle.volume) or candle.volume<0):
+            raise ValueError("Invalid OHLC candle")
+        candles.append(candle)
+    if len(candles)<79: raise ValueError("Not enough completed candles")
+    now=int(time.time()*1000)
+    forming=candles[-1]
+    if not forming.time<=now<forming.time+step+5_000:
+        raise ValueError("Stale or future live candle")
+    completed=candles[:-1][-limit:]
+    if any(b.time-a.time!=step for a,b in zip(completed,completed[1:]+[forming])):
+        raise ValueError("Missing or unordered candles")
+    return Snapshot(completed,forming,forming.close)
 
 def candles(interval="5m",limit=500):
-    if interval not in INTERVALS or not 79<=limit<=1000: raise ValueError("Invalid request")
-    rows=get(f"/klines?symbol=BTCUSDT&interval={interval}&limit={limit}")
-    now=int(time.time()*1000)
-    result=[Candle(int(r[0]),*map(float,r[1:6])) for r in rows if int(r[6])<now]
-    if len(result)<78: raise ValueError("Not enough completed candles")
-    if any(not math.isfinite(v) or v<=0 for c in result for v in (c.open,c.high,c.low,c.close)):
-        raise ValueError("Invalid market price")
-    if any(b.time-a.time != INTERVALS[interval] for a,b in zip(result,result[1:])):
-        raise ValueError("Missing or unordered candles")
-    if now-result[-1].time>2*INTERVALS[interval]+30_000: raise ValueError("Stale market data")
-    return result
-
-def price():
-    p=float(get("/ticker/price?symbol=BTCUSDT")["price"])
-    if not math.isfinite(p) or p<=0: raise ValueError("Invalid ticker")
-    return p
+    """Completed history only for backtesting."""
+    return live_snapshot(interval,limit).completed
 
 def demo(interval="5m",limit=500,now=None):
     """Deterministic synthetic data; explicitly not a live market feed."""

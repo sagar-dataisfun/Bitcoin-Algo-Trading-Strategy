@@ -11,9 +11,9 @@ cd autotrader
 python server.py
 ```
 
-Open http://127.0.0.1:8000. On a new account, the server starts **stopped**, previewing the original repository CSV (15,195 four-hour historical candles, 2018–2024). The initial 100 candles form a warm-up window. Click Start to replay one historical bar every five seconds. The historical price is not the live BTC price. For real public Binance price data, pause, select **Binance · live public data**, apply/reset the paper account, then Start. This does not place exchange orders or need credentials. API access depends on your region/network. No synthetic fallback is used when live data fails.
+Open http://127.0.0.1:8000. A fresh account starts **stopped** in live BTC/USDT mode and loads public Kraken OHLC data automatically, including the currently forming candle. Click Start to run paper orders. No API key or secret is required for Kraken public market data; no private/order endpoint is used. The prior Binance feed returned HTTP 418 on the Render deployment, so it was replaced rather than bypassing the ban. Select **Repository BTC CSV** and apply/reset the paper account to replay the original 15,195 four-hour historical candles (2018–2024), or use the explicitly synthetic demo. Repository replay starts with 100 completed warm-up candles; historical prices are not current prices. If live data fails the displayed data is marked stale and paper execution pauses; there is no silent synthetic fallback.
 
-The worker evaluates a repository candle every five seconds in replay mode and polls live or synthetic data every 30 seconds. Start/Stop wake the worker immediately. Replay uses completed-candle signals and next-bar open fills, followed by a close mark; live/synthetic mode uses the fetched/synthetic price with configurable slippage and fees. The dashboard shows timestamped data, signal, trade, hold, risk, control, error and backtest events. Live mode can preview data while stopped without placing paper orders. The dashboard refreshes every three seconds. SQLite saves balances, fills and history; restarting the process preserves the account but requires explicit Start. Stop pauses order simulation and risk evaluation; open paper positions are retained.
+The worker evaluates a repository candle every five seconds in replay mode and polls live or synthetic data every 30 seconds. Start/Stop wake the worker immediately. Replay uses completed-candle signals and next-bar open fills, followed by a close mark; live mode uses the latest forming candle close (signals use only completed bars); synthetic mode uses the synthetic price with configurable slippage and fees. The dashboard shows timestamped data, signal, trade, hold, risk, control, error and backtest events. Live mode previews data while stopped without placing paper orders. The OHLC candlestick chart displays volume, a forming candle marker, price line and B/S markers at simulated fill prices. Hover a candle to see open/high/low/close, volume and fills. Trade log beneath the chart shows timestamp, side, price, fees and reason. Kraken historical backtests are limited to its returned completed candle history (up to 720). The dashboard refreshes every three seconds. SQLite saves balances, fills and history; restarting the process preserves the account but requires explicit Start. Stop pauses order simulation and risk evaluation; open paper positions are retained.
 
 ## Features
 - Default adapted original notebook strategy, with Tenkan 9 / Kijun 5 / Span B 10, causal lag comparisons and Wilder-style RSI. The notebook contains a future-looking Chikou calculation and an invalid exit expression, so the adaptation avoids lookahead and omits the invalid condition. Original files are preserved. Standard EMA/MACD/RSI and Ichimoku/RSI strategies remain available.
@@ -51,6 +51,7 @@ From repository root:
 
 ```bash
 python -m unittest discover -s autotrader/tests -v
+node autotrader/tests/test_chart.js
 ```
 
 ## Docker (optional)

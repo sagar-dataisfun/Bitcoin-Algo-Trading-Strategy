@@ -29,7 +29,7 @@ class Service:
             self.history_error=str(e)[:200]
         self.settings=Settings(**saved.get("settings",{"strategy":"notebook"}))
         self.portfolio=Portfolio(self.settings,saved.get("portfolio"))
-        self.mode=saved.get("mode","history" if self.history else "demo")
+        self.mode=saved.get("mode","live")
         self.interval=saved.get("interval","4h" if self.mode=="history" else "5m")
         self.cursor=saved.get("cursor",self.REPLAY_WARMUP)
         self.running=False
@@ -76,7 +76,7 @@ class Service:
             self.last_update=int(time.time()*1000)
             self.log("DATA",f"Preview: {len(bars)} {self.source()} candles; last candle {iso(bars[-1].time)}; close {bars[-1].close:,.2f} USDT.")
     def source(self):
-        return {"live":"Binance live","demo":"Synthetic demo","history":"Repository historical replay"}[self.mode]
+        return {"live":"Kraken BTC/USDT live","demo":"Synthetic demo","history":"Repository historical replay"}[self.mode]
     def save(self):
         data=dict(settings=asdict(self.settings),portfolio=self.portfolio.state,
                   mode=self.mode,interval=self.interval,cursor=self.cursor,events=self.events)
@@ -85,7 +85,7 @@ class Service:
     def reset(self,payload):
         with self.lock:
             if self.running: raise ValueError("Stop before resetting")
-            mode=payload.get("mode","history" if self.history else "demo")
+            mode=payload.get("mode","live")
             interval=payload.get("interval","4h" if mode=="history" else "5m")
             if mode not in ("demo","live","history") or interval not in market.INTERVALS:
                 raise ValueError("Invalid feed or interval")
@@ -141,9 +141,14 @@ class Service:
                 next_bar=self.history[cursor]
                 price=next_bar.open
                 now=next_bar.time
+            elif mode=="live":
+                snapshot=market.live_snapshot(interval)
+                bars=snapshot.completed
+                price=snapshot.price
+                now=int(time.time()*1000)
             else:
-                bars=market.candles(interval) if mode=="live" else market.demo(interval)
-                price=market.price() if mode=="live" else bars[-1].close
+                bars=market.demo(interval)
+                price=bars[-1].close
                 now=int(time.time()*1000)
             decision,ind=signal(bars,cfg.strategy)
             with self.lock:
@@ -153,7 +158,7 @@ class Service:
                 if mode=="history":
                     self.log("DATA",f"Repository candle {iso(bars[-1].time)} closed at {bars[-1].close:,.2f} USDT; next open {price:,.2f}.")
                 else:
-                    self.log("DATA",f"{self.source()}: {price:,.2f} USDT; candle {iso(bars[-1].time)}; {len(bars)} completed bars.")
+                    self.log("DATA",f"{self.source()}: {price:,.2f} USDT; latest completed candle {iso(bars[-1].time)}; {len(bars)} completed bars.")
                 if active:
                     self.log("SIGNAL",f"{decision} | {cfg.strategy} | RSI {ind.get('rsi',0):.2f} | EMA12 {ind.get('ema12',0):,.2f} | EMA26 {ind.get('ema26',0):,.2f} | MACD {ind.get('macd',0):.2f} / signal {ind.get('macd_signal',0):.2f} | cloud {ind.get('cloud_bottom',0):,.2f}–{ind.get('cloud_top',0):,.2f}.")
                     count=len(self.portfolio.state["trades"])
@@ -165,6 +170,7 @@ class Service:
                         self.market_price=next_bar.close
                     new_trades=self.portfolio.state["trades"][count:]
                     for t in new_trades:
+                        t["candle_time"]=(snapshot.forming.time if mode=="live" else next_bar.time if mode=="history" else bars[-1].time)
                         self.log("TRADE",f"PAPER {t['side']} {t['qty']:.8f} BTC @ {t['price']:,.2f} USDT — {t['reason']}; fee {t['fee']:.4f} USDT.")
                     if not new_trades:
                         state=self.portfolio.state
@@ -174,7 +180,8 @@ class Service:
                         elif decision=="BUY" and state["last_buy_bar"]==bars[-1].time: reason="Already evaluated an entry/exit on this candle."
                         else: reason="Risk or position-size constraints blocked a fill."
                         self.log("HOLD",reason+f" Cash {state['cash']:,.2f} USDT; position {state['qty']:.8f} BTC.")
-                self.candles=[asdict(c) for c in bars[-100:]]
+                display_bars=bars[-99:]+[snapshot.forming] if mode=="live" else bars[-100:]
+                self.candles=[dict(asdict(c),forming=(mode=="live" and c is snapshot.forming)) for c in display_bars]
                 self.decision,self.indicators=decision,ind
                 self.last_update=int(time.time()*1000)
                 self.market_status=self.source()+(" · running" if active else " · stopped, preview only")
@@ -208,7 +215,7 @@ class Service:
                 t=self.candles[-1]["time"] if self.candles else int(time.time()*1000)
                 equity=[dict(time=t,value=summary["equity"])]
             return dict(running=self.running,mode=self.mode,interval=self.interval,
-                        status=self.market_status,error=self.error,last_update=self.last_update,
+                        status=self.market_status,error=self.error,last_update=self.last_update,feed_stale=bool(self.error),
                         source=self.source(),signal_time=self.signal_time,market_time=self.candles[-1]["time"] if self.candles else None,
                         replay=dict(cursor=self.cursor,total=len(self.history)) if self.mode=="history" else None,
                         settings=asdict(self.settings),summary=summary,
@@ -253,7 +260,7 @@ def handler(service, password=None, username="trader"):
             elif path=="/api/trades.csv":
                 with service.lock: trades=list(service.portfolio.state["trades"])
                 out=io.StringIO()
-                w=csv.DictWriter(out,fieldnames=["time","side","price","qty","fee","pnl","reason"])
+                w=csv.DictWriter(out,fieldnames=["time","side","price","qty","fee","pnl","reason","candle_time"])
                 w.writeheader();w.writerows(trades)
                 self.reply(out.getvalue().encode(),mime="text/csv",extra={"Content-Disposition":"attachment; filename=paper-trades.csv"})
             else: self.reply({"error":"Not found"},404)
