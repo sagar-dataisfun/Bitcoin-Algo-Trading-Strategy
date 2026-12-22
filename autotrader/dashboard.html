@@ -20,13 +20,13 @@
 </div><aside>
 <section class="card"><h2>Trading controls</h2><p class="muted" style="margin-top:8px">The worker runs independently of this browser while the server is running.</p><div class="row" style="margin-top:16px"><button class="primary" id="start">Start</button><button id="pause" class="danger">Stop</button></div><div class="status" id="status" role="status"></div><p class="source-note" id="source-note"></p><div class="data"><div><small>Available cash</small><strong id="cash">—</strong></div><div><small>BTC position</small><strong id="qty">—</strong></div></div></section>
 <section class="card section"><h2>Telegram trade alerts</h2><p class="source-note" id="tgStatus" role="status">Checking configuration…</p><div id="tgSetup" hidden>
-<p class="source-note">Create a dedicated bot with /newbot in Telegram’s @BotFather. Keep your token private.</p>
-<button id="tgCode">Find my private chat ID</button>
+<p class="source-note">Use @DesiBTCautotraderbot. Pairing starts private one-minute updates and paper trade alerts for this server session.</p>
+<button id="tgCode">Pair private Telegram</button>
 <div id="tgForm" hidden><p class="source-note">Send this command privately to your new bot within 10 minutes</p>
 <code style="overflow-wrap:anywhere" id="tgCommand"></code>
-<label id="tgLabel">Bot token for this check only<input type="password" id="tgToken" autocomplete="off"></label>
-<button id="tgFind">Verify private chat</button></div>
-<p class="source-note" role="status" id="tgResult"></p></div>
+<label id="tgLabel">BotFather token · held in server memory until restart<input type="password" id="tgToken" autocomplete="off"></label>
+<button id="tgFind">Verify and start updates</button></div>
+<p class="source-note" role="status" id="tgResult"></p></div><p id="tgPersist" class="source-note"></p>
 <button disabled id="tgTest">Send test alert</button></section>
 <section class="card section"><h2>Entry checks</h2><p class="source-note" id="logic"></p><div id="checks"></div><p id="actionReason" class="source-note"></p><div class="data" id="position"></div><button id="testOrder" style="margin-top:14px">Test paper buy &amp; sell</button><p class="source-note" id="testOutput" role="status">Isolated test at one price. Your balance and trade log stay unchanged.</p></section>
 <section class="card section"><h2>Simulation settings</h2><form id="settings">
@@ -72,13 +72,13 @@ $('tgCode').onclick=async()=>{try{
 $('tgFind').onclick=async()=>{try{
  const r=await api('/api/telegram-identify',{token:$('tgToken').value});
  $('tgForm').hidden=true;
- write('tgResult','Save TELEGRAM_CHAT_ID = '+r.chatId+' and TELEGRAM_BOT_TOKEN in Render Environment, then deploy and send a test alert.')
+ write('tgPersist','For automatic reconnection, save TELEGRAM_CHAT_ID = '+r.chatId+' and TELEGRAM_BOT_TOKEN in Render Environment.');refresh()
 }catch(e){write('tgResult',e.message)}finally{$('tgToken').value=''}};
 $('tgTest').onclick=async()=>{ $('tgTest').disabled=true;try{apply(await api('/api/telegram-test',{}))}catch(e){write('tgStatus',e.message);$('tgTest').disabled=false} };
 function apply(s){current=s;
 const tg=s.telegram;
 $('tgSetup').hidden=tg.enabled;$('tgTest').disabled=!tg.enabled;
-write('tgStatus',(tg.enabled?'Paper buys & sells · '+tg.pending+' queued · ':'Off · ')+tg.last);
+write('tgStatus',(tg.enabled?(tg.persistent?'Render settings':'Session only')+' · 60s updates + fills · '+tg.pending+' queued · ':'Off · ')+tg.last);
 showExecution(s);const m=s.summary;write('feed',s.mode==='history'?'HISTORICAL REPLAY':s.mode==='live'?(s.error?'LIVE FEED UNAVAILABLE':s.price==null?'CONNECTING TO KRAKEN':'KRAKEN LIVE'):'SYNTHETIC DEMO');write('equity','₹'+num(m.equity));write('pnl',(m.pnl>=0?'+₹':'−₹')+num(Math.abs(m.pnl)));$('pnl').className='metric '+(m.pnl>=0?'green':'red');write('return',pct(m.return_pct)+' total return');write('count',m.fills+' · '+m.closed_trades);write('win','Win rate '+(m.win_rate==null?'Not yet available':pct(m.win_rate)));write('drawdown',pct(m.max_drawdown));write('fees','Fees '+'₹'+num(m.fees));write('cash','₹'+num(m.cash));write('qty',num(m.qty,8));write('price',s.price==null?'—':'₹'+num(s.price));write('signal',s.decision);write('signal-time',s.signal_time?'Signal candle '+new Date(s.signal_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Signal candle —');write('last',s.last_update?(s.feed_stale?'STALE · last update ':'Updated ')+new Date(s.last_update).toLocaleString():'Waiting for live data');write('market-time',s.market_time?'Candle '+new Date(s.market_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Candle time —');write('source-note',s.replay?'Repository CSV · 4h candles · '+s.replay.cursor.toLocaleString()+' / '+s.replay.total.toLocaleString()+' bars · 1 bar / 5 sec':s.mode==='live'?'Kraken public BTC/USDT · refresh every 30 sec':'Synthetic data · refresh every 30 sec');write('status',s.status+(s.error?' — '+s.error:''));$('status').className='status '+(s.error?'error':'');$('start').disabled=s.running||m.halted;$('pause').disabled=!s.running;$('reset').disabled=s.running;
 if(!initialized){for(let [k,v] of Object.entries(s.settings)){if(form.elements[k])form.elements[k].value=['capital','strategy'].includes(k)?v:Number((v*100).toFixed(8))}form.elements.mode.value=s.mode;form.elements.interval.value=s.interval;syncInterval();initialized=true}
 const labels={ema12:'EMA 12',ema26:'EMA 26',rsi:'RSI',macd:'MACD',macd_signal:'MACD signal',tenkan:'Tenkan',kijun:'Kijun',cloud_top:'Cloud top',cloud_bottom:'Cloud bottom',bollinger_upper:'Bollinger upper',bollinger_lower:'Bollinger lower',atr:'ATR',volume_ratio:'Volume ratio'};

@@ -42,7 +42,30 @@ class AlertsTests(unittest.TestCase):
         cmd = a.challenge()['command']
         def reply(kind):
             return io.BytesIO(json.dumps({'result':[{'message':{'text':cmd,'chat':{'id':123,'type':kind},'from':{'id':123}}}]}).encode())
-        send.side_effect=[reply('group'),reply('private')]
+        def identity():
+            return io.BytesIO(b'{"ok":true,"result":{"username":"DesiBTCautotraderbot"}}')
+        send.side_effect=[identity(),reply('group'),identity(),reply('private')]
         with self.assertRaises(ValueError): a.identify('test')
         self.assertEqual(a.identify('test'),{'chatId':'123'})
         with self.assertRaises(ValueError): a.identify('test')
+        self.assertTrue(a.verified and a.enabled)
+        self.assertFalse(a.persistent)
+
+    def test_minute_and_stale(self):
+        import time
+        a = self.s.alerts
+        self.assertIn('No fresh quote', a.minute(100))
+        self.assertIsNone(a.minute(159))
+        self.s.last_update = time.time()*1000
+        self.s.market_price = 5000000
+        self.s.running = True
+        self.assertIn('₹5,000,000.00 · HOLD',a.minute(160))
+        self.assertIsNone(a.minute(161))
+        self.assertTrue(a.minute(900))
+        self.assertIsNone(a.minute(901))
+
+    @patch('alerts.urlopen')
+    def test_wrong_bot(self, send):
+        send.return_value=io.BytesIO(b'{"ok":true,"result":{"username":"otherbot"}}')
+        with self.assertRaises(ValueError):
+            self.s.alerts.validate('dummy')

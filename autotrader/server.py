@@ -367,8 +367,7 @@ def main():
     service=Service(args.db)
     server=ThreadingHTTPServer((args.host,args.port),handler(service,password,username))
     thread=threading.Thread(target=service.loop,daemon=True)
-    if service.alerts.enabled:
-        threading.Thread(target=service.alerts.run,daemon=True).start()
+    threading.Thread(target=service.alerts.run,daemon=True).start()
     thread.start()
     print(f"Paper trader: http://{args.host}:{args.port}",flush=True)
     try: server.serve_forever()
