@@ -32,7 +32,7 @@ class Settings:
         if not (1 <= self.capital <= 1e9 and 0 < self.allocation <= 1 and
                 0 < self.stop < 1 and 0 < self.target <= 1 and
                 0 <= self.fee <= .05 and 0 <= self.slippage <= .05 and
-                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook","breakout","recovery","guarded")):
+                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook","breakout","recovery","guarded","adaptive")):
             raise ValueError("Settings outside supported bounds")
 
 def ema(values, period):
@@ -71,10 +71,33 @@ def indicators(candles):
                 bollinger_upper=mean+2*std,bollinger_lower=mean-2*std,
                 atr=statistics.mean(tr),volume_ratio=candles[-1].volume/avgvol if avgvol else 0)
 
-def signal(candles, strategy="trend"):
+def signal(candles, strategy="trend", settings=None):
     i = indicators(candles)
     if not i: return "HOLD", {}
     p = candles[-1].close
+    if strategy=="adaptive":
+        cfg=settings or Settings(strategy="adaptive")
+        closes=[b.close for b in candles]
+        ema50=ema(closes,50)[-1]
+        prior=candles[-2].close
+        # Only completed candles; momentum with either a pullback rebound or a fresh breakout.
+        roof=max(b.high for b in candles[-11:-1])
+        trend=i["ema12"]>i["ema26"]>ema50
+        momentum=i["macd"]>i["macd_signal"] and 48<=i["rsi"]<=76
+        rebound=p>prior and p>i["ema12"] and min(b.low for b in candles[-5:])<=i["ema12"]
+        breakout=p>roof and i["volume_ratio"]>=1
+        friction=2*(cfg.fee+cfg.slippage)
+        atr_pct=i["atr"]/p
+        # Require enough recent range to cover estimated round-trip cost.
+        range_pct=(max(b.high for b in candles[-15:])-min(b.low for b in candles[-15:]))/p
+        cost_ok=range_pct>=max(.003,1.5*friction)
+        buy=trend and momentum and (rebound or breakout) and cost_ok
+        sell=p<i["ema26"] and i["macd"]<i["macd_signal"]
+        i.update(ema50=ema50,trend_ok=trend,momentum_ok=momentum,trigger_ok=rebound or breakout,
+                 cost_ok=cost_ok,range_pct=range_pct,friction=friction,
+                 suggested_stop=min(cfg.stop,max(1.8*atr_pct,friction,.002)),
+                 suggested_target=min(cfg.target,max(3*atr_pct,2*friction+.001,.004)))
+        return ("SELL" if sell else "BUY" if buy else "HOLD"),i
     if strategy=="recovery":
         # A dip below the lower band followed by a rebound, or trend resumption.
         prev=candles[-2].close
@@ -132,15 +155,18 @@ class Portfolio:
             last_buy_bar=None,trades=[],equity=[],last_price=None)
     def equity(self, price):
         return self.state["cash"] + self.state["qty"]*price
-    def entry_budget(self,eq):
+    def entry_budget(self,eq,stop_override=None):
         s,c=self.state,self.settings
         budget=min(s["cash"],eq*c.allocation)
-        if c.strategy=="guarded":
+        if c.strategy in ("guarded","adaptive"):
             # Aim to spend at most 20% of remaining drawdown room at the stop.
             room=max(0,eq-s["peak"]*(1-c.drawdown))
-            budget=min(budget,.2*room/(c.stop+2*(c.fee+c.slippage)))
+            budget=min(budget,.2*room/((stop_override or c.stop)+2*(c.fee+c.slippage)))
         return budget
-    def step(self, price, decision, bar, time, allow_entry=True):
+    def barriers(self):
+        s,c=self.state,self.settings
+        return s["entry"]*(1-s.get("stop_frac",c.stop)),s["entry"]*(1+s.get("target_frac",c.target))
+    def step(self, price, decision, bar, time, allow_entry=True, parameters=None):
         if not math.isfinite(price) or price<=0: raise ValueError("Invalid price")
         s,c = self.state,self.settings
         s["last_price"]=price
@@ -149,9 +175,10 @@ class Portfolio:
         if eq <= s["peak"]*(1-c.drawdown): s["halted"]=True
         reason=None
         if s["qty"]:
+            stop,target=self.barriers()
             if s["halted"]: reason="Drawdown limit"
-            elif price <= s["entry"]*(1-c.stop): reason="Stop loss"
-            elif price >= s["entry"]*(1+c.target): reason="Take profit"
+            elif price <= stop: reason="Stop loss"
+            elif price >= target: reason="Take profit"
             elif decision=="SELL": reason="Strategy exit"
         if reason:
             fill=price*(1-c.slippage)
@@ -166,14 +193,16 @@ class Portfolio:
             s["trades"].append(dict(time=time,side="SELL",price=fill,qty=qty,fee=fee,pnl=pnl,reason=reason))
         elif (allow_entry and not s["qty"] and not s["halted"] and decision=="BUY"
               and s["last_buy_bar"]!=bar):
-            budget=self.entry_budget(eq)
+            stop=min(c.stop,parameters["suggested_stop"]) if parameters and c.strategy=="adaptive" else c.stop
+            target=min(c.target,parameters["suggested_target"]) if parameters and c.strategy=="adaptive" else c.target
+            budget=self.entry_budget(eq,stop)
             if budget>=1:
                 fill=price*(1+c.slippage)
                 gross=budget/(1+c.fee)
                 qty=gross/fill
                 fee=gross*c.fee
                 s["cash"]-=budget
-                s.update(qty=qty,entry=fill,cost=budget,last_buy_bar=bar)
+                s.update(qty=qty,entry=fill,cost=budget,last_buy_bar=bar,stop_frac=stop,target_frac=target)
                 s["trades"].append(dict(time=time,side="BUY",price=fill,qty=qty,fee=fee,pnl=None,reason="Strategy entry"))
         eq=self.equity(price)
         s["peak"]=max(s["peak"],eq)
@@ -200,9 +229,9 @@ def backtest(candles, settings):
     p=Portfolio(settings)
     for j in range(78,len(candles)):
         history=candles[max(0,j-500):j]
-        decision,_=signal(history,settings.strategy)
+        decision,i=signal(history,settings.strategy,settings)
         c=candles[j]
-        p.step(c.open,decision,history[-1].time,c.time)
+        p.step(c.open,decision,history[-1].time,c.time,parameters=i)
         mark_bar(p,c,history[-1].time)
     return dict(summary=p.summary(),trades=p.state["trades"],equity=p.state["equity"],
                 benchmark_pct=100*(candles[-1].close/candles[78].open-1))
@@ -216,8 +245,7 @@ def mark_bar(p,c,bar):
     # If both barriers were touched, assume stop first (unknown intrabar path).
     entry=p.state["entry"]
     if entry:
-        stop=entry*(1-settings.stop)
-        target=entry*(1+settings.target)
+        stop,target=p.barriers()
         barrier=stop if c.low<=stop else target if c.high>=target else None
         if barrier is not None:
             p.step(barrier,"HOLD",bar,c.time+1,False)

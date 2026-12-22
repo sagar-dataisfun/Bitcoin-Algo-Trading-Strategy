@@ -14,6 +14,11 @@ ROOT=Path(__file__).resolve().parent
 def explain(strategy,i,close):
     def check(label,a,b):
         return dict(label=label,passed=a>b,values=f"{a:,.2f} > {b:,.2f}")
+    if strategy=="adaptive":
+        return [dict(label="EMA 12 / 26 / 50 trend",passed=i["trend_ok"],values="Aligned" if i["trend_ok"] else "Waiting"),
+                dict(label="MACD and RSI momentum",passed=i["momentum_ok"],values=f"RSI {i['rsi']:.2f}"),
+                dict(label="Rebound or breakout",passed=i["trigger_ok"],values="Triggered" if i["trigger_ok"] else "Waiting"),
+                dict(label="Range vs fee/slippage",passed=i["cost_ok"],values=f"{100*i['range_pct']:.3f}% range; {100*i['friction']:.3f}% cost")]
     if strategy=="recovery":
         return [check("Close above prior close",close,i["previous"]),
                 check("Close above lower band",close,i["bollinger_lower"]),
@@ -101,7 +106,7 @@ class Service:
         if bars:
             self.fx=(90,0,"Fixed simulation rate")
             bars=[market.convert(b,90) for b in bars]
-            self.decision,self.indicators=signal(bars,self.settings.strategy)
+            self.decision,self.indicators=signal(bars,self.settings.strategy,self.settings)
             self.signal_time=bars[-1].time
             self.checks=explain(self.settings.strategy,self.indicators,bars[-1].close)
             self.market_price=bars[-1].close
@@ -115,6 +120,55 @@ class Service:
                   mode=self.mode,interval=self.interval,cursor=self.cursor,events=self.events)
         self.db.execute("INSERT OR REPLACE INTO session_inr VALUES (1,?)",(json.dumps(data,allow_nan=False),))
         self.db.commit()
+    def restore_ledger(self,payload):
+        """Recover a complete, recent paper ledger onto a fresh stopped instance."""
+        import math
+        with self.lock:
+            if self.running or self.portfolio.state["trades"]:
+                raise ValueError("Restore requires an empty stopped paper ledger")
+            cfg=Settings(**payload["settings"])
+            mode=payload["mode"];interval=payload["interval"]
+            if mode!="live" or interval not in market.INTERVALS or not payload.get("summary"):
+                raise ValueError("Only complete live paper snapshots are supported")
+            trades=payload["trades"];eqs=payload["equity"];m=payload["summary"]
+            if len(trades)!=m["fills"] or len(trades)>100 or len(eqs)>500:
+                raise ValueError("Incomplete snapshot")
+            cash=cfg.capital;qty=entry=cost=0.;last_bar=None
+            for t in trades:
+                price,q,fee=map(float,(t["price"],t["qty"],t["fee"]))
+                if not all(math.isfinite(x) for x in (price,q,fee)) or price<=0 or q<=0 or fee<0:
+                    raise ValueError("Invalid fill")
+                if t["side"]=="BUY" and not qty:
+                    qty,entry,cost=q,price,q*price+fee
+                    cash-=cost
+                elif t["side"]=="SELL" and math.isclose(q,qty,rel_tol=1e-9):
+                    proceeds=q*price-fee
+                    if not math.isclose(proceeds-cost,t["pnl"],abs_tol=.001):
+                        raise ValueError("P&L mismatch")
+                    cash+=proceeds;qty=entry=cost=0.
+                else:raise ValueError("Invalid fill sequence")
+                last_bar=int(t["candle_time"])-market.INTERVALS[interval]
+            if not math.isclose(cash,m["cash"],abs_tol=.001) or not math.isclose(qty,m["qty"],abs_tol=1e-12):
+                raise ValueError("Ledger reconciliation failed")
+            if not eqs or any(not math.isfinite(float(e["value"])) or e["value"]<0 for e in eqs):
+                raise ValueError("Invalid equity points")
+            price=(m["equity"]-cash)/qty if qty else payload.get("price")
+            if price is None or not math.isfinite(price) or price<=0:
+                raise ValueError("Missing valid snapshot price")
+            state=dict(cash=cash,qty=qty,entry=entry,cost=cost,
+                       peak=max(cfg.capital,m["equity"],*(e["value"] for e in eqs)),
+                       halted=bool(m["halted"]),last_buy_bar=last_bar,trades=trades,equity=eqs,last_price=price)
+            if qty and m.get("stop_price") and m.get("target_price"):
+                state.update(stop_frac=1-m["stop_price"]/entry,target_frac=m["target_price"]/entry-1)
+            candidate=Portfolio(cfg,state)
+            if not math.isclose(candidate.summary()["equity"],m["equity"],abs_tol=.001):
+                raise ValueError("Equity reconciliation failed")
+            self.settings=cfg;self.portfolio=candidate
+            self.mode=mode;self.interval=interval;self.generation+=1
+            self.log("SYSTEM",f"Restored {len(trades)} prior paper fills; balance and open position reconciled.")
+            self.save()
+            self.wake.set()
+
     def reset(self,payload):
         with self.lock:
             if self.running: raise ValueError("Stop before resetting")
@@ -189,7 +243,7 @@ class Service:
             bars=[market.convert(b,rate) for b in bars]
             price*=rate
             if mode=="history": next_bar=market.convert(next_bar,rate)
-            decision,ind=signal(bars,cfg.strategy)
+            decision,ind=signal(bars,cfg.strategy,cfg) if cfg.strategy=="adaptive" else signal(bars,cfg.strategy)
             with self.lock:
                 if gen!=self.generation or active!=self.running: return
                 self.fx=fx
@@ -203,7 +257,7 @@ class Service:
                 if active:
                     self.log("SIGNAL",f"{decision} | {cfg.strategy} | RSI {ind.get('rsi',0):.2f} | EMA12 {ind.get('ema12',0):,.2f} | EMA26 {ind.get('ema26',0):,.2f} | MACD {ind.get('macd',0):.2f} / signal {ind.get('macd_signal',0):.2f} | cloud {ind.get('cloud_bottom',0):,.2f}–{ind.get('cloud_top',0):,.2f}.")
                     count=len(self.portfolio.state["trades"])
-                    self.portfolio.step(price,decision,bars[-1].time,now)
+                    self.portfolio.step(price,decision,bars[-1].time,now,parameters=ind)
                     if mode=="history":
                         mark_bar(self.portfolio,next_bar,bars[-1].time)
                         self.cursor+=1
@@ -285,7 +339,7 @@ class Service:
                 equity=[dict(time=t,value=summary["equity"])]
             state=self.portfolio.state
             summary.update(entry_budget=self.portfolio.entry_budget(summary["equity"]),fills=len(state["trades"]),unrealized=summary["pnl"]-summary["realized"],
-                           stop_price=state["entry"]*(1-self.settings.stop),target_price=state["entry"]*(1+self.settings.target))
+                           stop_price=self.portfolio.barriers()[0],target_price=self.portfolio.barriers()[1])
             return dict(telegram=self.alerts.status(),currency="INR",fx=self.fx,checks=self.checks,running=self.running,mode=self.mode,interval=self.interval,
                         status=self.market_status,error=self.error,last_update=self.last_update,feed_stale=bool(self.error),
                         source=self.source(),signal_time=self.signal_time,market_time=self.candles[-1]["time"] if self.candles else None,
@@ -356,12 +410,13 @@ def handler(service, password=None, username="trader"):
                 return self.reply({"error":"JSON and X-Paper-Trader header required"},403)
             try:
                 size=int(self.headers.get("Content-Length","0"))
-                if not 0<size<=20000: raise ValueError("Invalid request size")
+                if not 0<size<=128000: raise ValueError("Invalid request size")
                 payload=json.loads(self.rfile.read(size))
                 if not isinstance(payload,dict): raise ValueError("Object required")
                 path=urlparse(self.path).path
                 if path=="/api/control": service.control(payload.get("action"))
                 elif path=="/api/reset": service.reset(payload)
+                elif path=="/api/restore-paper": service.restore_ledger(payload)
                 elif path=="/api/telegram-token":
                     token=str(payload.get("token","")).strip()
                     if not __import__("re").fullmatch(r"[0-9]+:[A-Za-z0-9_-]{20,100}",token):raise ValueError("Invalid bot token format")
@@ -385,7 +440,14 @@ def handler(service, password=None, username="trader"):
                             test.step(service.market_price,side,now+offset,now+offset)
                         if len(test.state["trades"])!=2: raise ValueError("Test failed. Check allocation and available capital.")
                         service.log("TEST","Isolated BUY and SELL passed. Paper account unchanged.")
-                        return self.reply(dict(trades=test.state["trades"],summary=test.summary()))
+                        if payload.get("notify") is True:
+                            body=(f"BTC/INR PAPER EXECUTION TEST · isolated, no account trade\n"
+                                  f"BUY ₹{test.state['trades'][0]['price']:,.2f} · SELL ₹{test.state['trades'][1]['price']:,.2f}\n"
+                                  f"Simulated costs ₹{test.summary()['fees']:,.2f} · No live balance changed")
+                            service.alerts.enqueue(body)
+                            service.followers.record(body)
+                        service.save()
+                        return self.reply(dict(trades=test.state["trades"],summary=test.summary(),notification_ready=service.followers.ready or service.alerts.verified and service.alerts.enabled))
                 elif path=="/api/backtest":
                     mode=payload.get("mode","demo")
                     interval=payload.get("interval","5m")
