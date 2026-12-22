@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from engine import Portfolio, Settings, signal, backtest, iso, mark_bar
 from research import load_csv, DEFAULT_CSV
-import market
+import market, alerts
 
 ROOT=Path(__file__).resolve().parent
 
@@ -58,6 +58,7 @@ class Service:
         self.indicators={}
         self.candles=[]
         self.events=saved.get("events",[])[-200:]
+        self.alerts=alerts.Alerts(self)
         self.stop_event=threading.Event()
         self.wake=threading.Event()
         self.log("SYSTEM","Session loaded; trading stopped. Start runs paper trades only.")
@@ -197,6 +198,7 @@ class Service:
                     new_trades=self.portfolio.state["trades"][count:]
                     for t in new_trades:
                         t["candle_time"]=(snapshot.forming.time if mode=="live" else next_bar.time if mode=="history" else bars[-1].time)
+                        self.alerts.enqueue(alerts.message(t,mode,cfg.strategy))
                         self.log("TRADE",f"PAPER {t['side']} {t['qty']:.8f} BTC @ {t['price']:,.2f} INR — {t['reason']}; fee {t['fee']:.4f} INR.")
                     if not new_trades:
                         state=self.portfolio.state
@@ -243,7 +245,7 @@ class Service:
             state=self.portfolio.state
             summary.update(fills=len(state["trades"]),unrealized=summary["pnl"]-summary["realized"],
                            stop_price=state["entry"]*(1-self.settings.stop),target_price=state["entry"]*(1+self.settings.target))
-            return dict(currency="INR",fx=self.fx,checks=self.checks,running=self.running,mode=self.mode,interval=self.interval,
+            return dict(telegram=self.alerts.status(),currency="INR",fx=self.fx,checks=self.checks,running=self.running,mode=self.mode,interval=self.interval,
                         status=self.market_status,error=self.error,last_update=self.last_update,feed_stale=bool(self.error),
                         source=self.source(),signal_time=self.signal_time,market_time=self.candles[-1]["time"] if self.candles else None,
                         replay=dict(cursor=self.cursor,total=len(self.history)) if self.mode=="history" else None,
@@ -308,6 +310,15 @@ def handler(service, password=None, username="trader"):
                 path=urlparse(self.path).path
                 if path=="/api/control": service.control(payload.get("action"))
                 elif path=="/api/reset": service.reset(payload)
+                elif path=="/api/telegram-code":
+                    return self.reply(service.alerts.challenge())
+                elif path=="/api/telegram-identify":
+                    return self.reply(service.alerts.identify(payload.get("token","")))
+                elif path=="/api/telegram-test":
+                    with service.lock, service.db:
+                        if not service.alerts.enabled:
+                            raise ValueError("Telegram credentials missing in Render")
+                        service.alerts.enqueue("BTC/INR · Telegram connection test. No trade placed.")
                 elif path=="/api/test-fill":
                     with service.lock:
                         if not service.market_price or service.error: raise ValueError("Waiting for a valid price")
@@ -356,6 +367,8 @@ def main():
     service=Service(args.db)
     server=ThreadingHTTPServer((args.host,args.port),handler(service,password,username))
     thread=threading.Thread(target=service.loop,daemon=True)
+    if service.alerts.enabled:
+        threading.Thread(target=service.alerts.run,daemon=True).start()
     thread.start()
     print(f"Paper trader: http://{args.host}:{args.port}",flush=True)
     try: server.serve_forever()
