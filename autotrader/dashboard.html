@@ -53,46 +53,89 @@ body[data-view=admin] .public-only{display:none!important}
 #chartPanel{padding:22px}
 .heatCell{border-radius:2px}
 @media(max-width:550px){main{padding:10px}#chartPanel{padding:13px}.metric{font-size:18px}.badge{font-size:10px}}
+:root{--card-padding:16px;--chart-height:clamp(255px,36vh,390px)}
+main{padding:18px 24px;max-width:1500px}
+header{margin-bottom:12px;padding-bottom:12px}
+.card{padding:var(--card-padding)}
+.metric{margin:5px 0 2px}
+.grid{gap:10px;margin-bottom:12px}
+.grid .card{padding:12px 15px}
+.tabbar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px;min-width:0}
+#tabList{display:flex;align-items:center;gap:4px;background:white;border:1px solid var(--border);padding:4px;border-radius:9px;overflow-x:auto;min-width:0;scrollbar-width:thin}
+.tabButton{white-space:nowrap;border:0;background:transparent;box-shadow:none;font-size:13px;padding:9px 13px}
+.tabButton[aria-selected=true]{background:#344054;color:white}
+#customize{white-space:nowrap;font-size:13px}
+.tabPanel[hidden],#preferences[hidden],#kpiGrid[hidden],#overviewSide[hidden]{display:none!important}
+.overviewGrid{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(260px,1fr);gap:12px;align-items:start}
+.overviewGrid.noSide{grid-template-columns:minmax(0,1fr)}
+#overviewSide{display:grid;gap:12px;min-width:0}
+#chartPanel{padding:var(--card-padding)}
+#chartPanel .market-chart{height:var(--chart-height);margin-top:4px}#chartPanel:fullscreen .market-chart{height:67vh}
+body[data-height=short]{--chart-height:240px}
+body[data-height=tall]{--chart-height:500px}
+body.compact{--card-padding:10px}
+body.compact .grid .card{padding:9px 12px}
+body.compact .data>div{padding:8px}
+body.compact th,body.compact td{padding:8px}
+body.compact .source-note{margin-top:5px}
+#desk{margin:4px 0}
+.ohlc{font-size:11px;margin-top:6px}
+#tradeState{margin:8px 0 0;padding:8px 10px;font-size:12px}
+.rangebar{display:grid;grid-template-columns:minmax(100px,1fr) minmax(100px,1fr) auto;align-items:center;gap:12px;margin:3px 0 8px}
+.rangebar label{display:grid;grid-template-columns:1fr auto;gap:3px;font-size:11px}
+.rangebar input{grid-column:1/-1;padding:0;accent-color:#344054;height:18px;cursor:pointer}
+.rangebar output{font-variant-numeric:tabular-nums;color:var(--text)}
+.rangebar button{padding:7px 10px;font-size:12px}
+#liveRange:disabled{opacity:.55}
+#quickPanel .data{margin-top:12px}
+#quickPanel .data div{padding:10px}
+.tabJump{margin-top:10px;font-size:12px;padding:8px 10px}
+.twoUp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.twoUp .section{margin:0}
+#panel-derivatives .data{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+#panel-depth .bookrow{font-size:14px;max-width:950px;margin-inline:auto}
+#panel-depth #heatGrid{max-width:950px;margin-inline:auto}
+#panel-depth .depthbar{max-width:950px;margin-inline:auto}
+#panel-depth #bookRows{margin-bottom:10px}
+.toolbar{display:flex;align-items:flex-end;gap:12px;margin-top:12px;flex-wrap:wrap}
+.toolbar label{min-width:130px}.toolbar select{padding:6px 8px}
+#panel-trades .tablewrap{max-height:340px}
+#panel-trades thead th{position:sticky;top:0;background:#fff;z-index:1}
+#panel-activity .log-list{max-height:min(65vh,600px)}
+.prefs{background:#fff;border:1px solid var(--border);border-radius:9px;padding:14px;margin-bottom:12px}
+.prefsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));align-items:center;gap:10px;margin:12px 0}
+.prefsGrid label:has(input){display:flex;flex-direction:row;align-items:center}
+.prefsGrid input[type=checkbox]{width:16px;height:16px;accent-color:#344054}
+.disclosure{font-size:12px;color:var(--muted);padding:12px 0}.disclosure p{margin-top:8px;line-height:1.55}
+footer{padding:4px 0}
+@media(max-width:1050px){.overviewGrid{grid-template-columns:minmax(0,1fr)}#overviewSide{grid-template-columns:1fr 1fr}.twoUp{grid-template-columns:1fr}}
+@media(max-width:600px){main{padding:10px}.grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,45%);grid-template-columns:none;overflow:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.grid .card{scroll-snap-align:start}.tabbar{align-items:stretch}.tabButton{padding:8px 10px}.tabbar #customize{font-size:11px;padding:5px}.rangebar{gap:6px}#overviewSide{grid-template-columns:1fr}#panel-depth .bookrow{font-size:10px}.prefsGrid{grid-template-columns:1fr 1fr}.card{padding:12px}.grid .metric{font-size:19px}.chart-tools{gap:4px}header{gap:7px}}
 </style></head><body data-view="public"><main>
 <header><div class="logo">₿</div><div><h1>BTC AutoTrader</h1><small>BTC / INR · Live paper-trading dashboard</small></div><div class="spacer"></div><a class="button public-only" href="https://t.me/DesiBTCautotraderbot" target="_blank" rel="noopener noreferrer">Telegram</a><a id="adminLink" class="public-only" href="/admin">Admin</a><a class="admin-only adminBack" href="/">Public view</a><span class="badge">PAPER ONLY</span><span class="badge" id="feed">Paused</span></header>
-<div class="grid">
+<div class="tabbar"><div role="tablist" aria-label="Dashboard views" id="tabList"><button class="tabButton" id="tab-overview" role="tab" data-tab="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0">Overview</button><button class="tabButton" id="tab-depth" role="tab" data-tab="depth" aria-controls="panel-depth" aria-selected="false" tabindex="-1">Market depth</button><button class="tabButton" id="tab-derivatives" role="tab" data-tab="derivatives" aria-controls="panel-derivatives" aria-selected="false" tabindex="-1">Derivatives</button><button class="tabButton" id="tab-strategy" role="tab" data-tab="strategy" aria-controls="panel-strategy" aria-selected="false" tabindex="-1">Strategy</button><button class="tabButton" id="tab-trades" role="tab" data-tab="trades" aria-controls="panel-trades" aria-selected="false" tabindex="-1">Trades</button><button class="tabButton" id="tab-activity" role="tab" data-tab="activity" aria-controls="panel-activity" aria-selected="false" tabindex="-1">Activity</button><button class="tabButton admin-only" id="tab-admin" role="tab" data-tab="admin" aria-controls="panel-admin" aria-selected="false" tabindex="-1">Controls</button></div><button id="customize" aria-expanded="false" aria-controls="preferences">Customize ⚙</button></div><div class="prefs" id="preferences" hidden><h2>Customize dashboard</h2><div class="prefsGrid"><label><input type="checkbox" id="prefCompact"> Compact spacing</label><label><input type="checkbox" id="prefKpis" checked> Show portfolio cards</label><label><input type="checkbox" id="prefSide" checked> Show overview sidebar</label><label>Chart height <select id="prefHeight"><option value="auto">Auto</option><option value="short">Compact</option><option value="tall">Tall</option></select></label><label>Default tab <select id="prefTab"><option value="overview">Overview</option><option value="depth">Market depth</option><option value="derivatives">Derivatives</option><option value="strategy">Strategy</option><option value="trades">Trades</option><option value="activity">Activity</option></select></label><button id="resetPrefs">Reset view</button></div><small>Display preferences are saved on this browser only.</small></div><div class="grid" id="kpiGrid">
 <div class="card"><small>Portfolio equity</small><div class="metric" id="equity">—</div><small>INR · simulated balance</small></div>
 <div class="card"><small>Net P&L</small><div class="metric" id="pnl">—</div><small id="return">—</small></div>
 <div class="card"><small>Fills · closed trades</small><div class="metric" id="count">—</div><small id="win">Win rate —</small></div>
 <div class="card"><small>Max drawdown</small><div class="metric" id="drawdown">—</div><small id="fees">Fees —</small></div>
 </div>
-<div class="columns"><div>
-<section class="card" id="chartPanel"><div class="row between"><div><small class="eyebrow">BTC / INR</small><div class="metric" id="price">—</div></div><span id="signal" class="badge">HOLD</span></div><div class="row between chart-tools"><div class="row"><span class="legend-item"><i class="swatch up"></i> Up candle</span><span class="legend-item"><i class="swatch down"></i> Down candle</span><span class="legend-item"><i class="mark buy">B</i> Paper buy</span><span class="legend-item"><i class="mark sell">S</i> Paper sell</span></div><label class="chart-range">Show<select id="chartRange"><option value="40">40 candles</option><option value="70" selected>70 candles</option><option value="100">100 candles</option></select></label></div><div class="row between"><span id="desk"></span><div class="controls"><select id="overlays" aria-label="Chart overlays"><option value="ema">EMA 12 blue · 26 violet</option><option value="bands">Bollinger 20 · ±2σ</option><option value="none">Candles only</option></select><button id="expand">Full screen</button></div></div><p id="fx" class="source-note"></p><div id="ohlc" class="ohlc" aria-live="off">OHLC —</div><canvas class="chart market-chart" id="marketChart" aria-label="BTC INR OHLC candlestick chart with paper trade markers"></canvas><div class="row between"><small id="last">No data yet</small><small id="market-time">Candle time —</small></div><div id="tradeState"></div></section>
-<section class="card section"><div class="row between"><h2>Market depth</h2><small id="bookStamp">Kraken · BTC/USDT</small></div>
+<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" class="tabPanel "><div id="overviewGrid" class="overviewGrid"><section class="card" id="chartPanel"><div class="row between"><div><small class="eyebrow">BTC / INR</small><div class="metric" id="price">—</div></div><span id="signal" class="badge">HOLD</span></div><div class="row between chart-tools"><div class="row"><span class="legend-item"><i class="swatch up"></i> Up candle</span><span class="legend-item"><i class="swatch down"></i> Down candle</span><span class="legend-item"><i class="mark buy">B</i> Paper buy</span><span class="legend-item"><i class="mark sell">S</i> Paper sell</span></div></div><div class="row between"><span id="desk"></span><div class="controls"><select id="overlays" aria-label="Chart overlays"><option value="ema">EMA 12 blue · 26 violet</option><option value="bands">Bollinger 20 · ±2σ</option><option value="none">Candles only</option></select><button id="expand">Full screen</button></div></div><p id="fx" class="source-note"></p><div id="ohlc" class="ohlc" aria-live="off">OHLC —</div><canvas class="chart market-chart" id="marketChart" aria-label="BTC INR OHLC candlestick chart with paper trade markers"></canvas><div class="rangebar"><label>Visible candles <output id="rangeValue">70</output><input type="range" id="chartRange" min="20" max="100" step="5" value="70"></label><label>Scroll back <output id="offsetValue">0</output><input type="range" id="chartOffset" min="0" max="30" step="1" value="0"></label><button id="liveRange">Latest</button></div><div class="row between"><small id="last">No data yet</small><small id="market-time">Candle time —</small></div><div id="tradeState"></div></section><aside id="overviewSide"><section class="card" id="quickPanel"><div class="row between"><h2>Market snapshot</h2><span class="badge" id="runState">Connecting</span></div><div class="data"><div><small>15m trend</small><strong id="trend15">—</strong></div><div><small>1h trend</small><strong id="trend60">—</strong></div><div><small>RSI</small><strong id="quickRsi">—</strong></div><div><small>BTC position</small><strong id="quickQty">—</strong></div></div><p id="quickReason" class="source-note"></p><button class="tabJump" data-jump="strategy">View strategy</button></section><section class="card" id="tgPublic"><div class="row between"><h2>Telegram</h2><span class="badge" id="tgStatus">Checking connection</span></div><p class="source-note">Paper trades and minute-by-minute market updates.</p><a class="button" href="https://t.me/DesiBTCautotraderbot" target="_blank" rel="noopener noreferrer" style="margin-top:12px">Join on Telegram</a><p class="source-note">Tap Start to subscribe · /stop to unsubscribe</p></section></aside></div></div><div id="panel-depth" role="tabpanel" aria-labelledby="tab-depth" class="tabPanel " hidden><section class="card"><div class="row between"><h2>Market depth</h2><small id="bookStamp">Kraken · BTC/USDT</small></div>
 <p id="bookInfo" class="source-note" role="status">Waiting for a live quote…</p>
 <div id="bookBody" hidden><div class="row between depthHead"><strong class="green" id="bidShare"></strong><strong class="red" id="askShare"></strong></div>
 <div class="depthbar"><div id="bidBar"></div></div>
 <div class="bookrow"><small>Bid BTC</small><small>Bid ₹</small><small>Ask ₹</small><small>Ask BTC</small></div><div id="bookRows"></div>
 <h3 style="margin-top:14px">Order imbalance over time</h3><div id="heatGrid" aria-label="Order imbalance by book level and time"></div><small id="heatLabel"></small><p class="source-note">Green = more bid size; red = more ask size. Best level at top. Up to 36 samples while this page is open; ranks move with market price.</p></div>
-<p class="source-note">Visible orders at up to 10 levels per side · INR conversion · bars show cumulative size. Resting orders can change before execution.</p></section>
-<section class="card section" id="intelPanel"><div class="row between"><h2>Market intelligence</h2><small id="intelStamp">Loading live analytics…</small></div>
+<p class="source-note">Visible orders at up to 10 levels per side · INR conversion · bars show cumulative size. Resting orders can change before execution.</p></section></div><div id="panel-derivatives" role="tabpanel" aria-labelledby="tab-derivatives" class="tabPanel " hidden><section class="card" id="intelPanel"><div class="row between"><h2>Market intelligence</h2><small id="intelStamp">Loading live analytics…</small></div>
 <div class="data" id="trendMetrics"></div><p class="source-note">15m and 1h completed-candle EMA 12/26 trends. Informational confirmation only.</p>
 <div class="row between" style="margin-top:16px"><h3>BTC perpetual futures</h3><small>Deribit · BTC-PERPETUAL</small></div><div class="data" id="futureMetrics"></div>
 <div class="row between" style="margin-top:16px"><h3>Options &amp; positioning</h3><small>Deribit · BTC options</small></div><div class="data" id="optionMetrics"></div>
-<p id="intelNote" class="source-note">Funding, basis and put/call ratios describe positioning and can diverge from price direction. No derivatives execution.</p></section>
-<section class="card section"><div class="row between"><h2>Trade log</h2><a class="button" href="/api/trades.csv">Export CSV</a></div><div class="tablewrap"><table><thead><tr><th>Time (local)</th><th>Side</th><th>Price (₹)</th><th>BTC</th><th>Fee (₹)</th><th>Realized P&L (₹)</th><th>Reason</th></tr></thead><tbody id="trades"></tbody></table></div></section>
-<section class="card section"><div class="row between"><h2>Portfolio history</h2><small>Marked equity · INR</small></div><canvas class="chart" id="equityChart" aria-label="Portfolio equity chart"></canvas></section>
-<section class="card"><div class="row between"><h2>Strategy indicators</h2><small id="signal-time">Signal candle —</small></div><div class="data" id="indicators"></div></section>
-</div><aside>
-<section class="card admin-only"><h2>Trading controls</h2><p class="muted" style="margin-top:8px">The worker runs independently of this browser while the server is running.</p><div class="row" style="margin-top:16px"><button class="primary" id="start">Start</button><button id="pause" class="danger">Stop</button></div><div class="status" id="status" role="status"></div><p class="source-note" id="source-note"></p><div class="data"><div><small>Available cash</small><strong id="cash">—</strong></div><div><small>BTC position</small><strong id="qty">—</strong></div></div></section>
-<section class="card section" id="tgPublic"><div class="row between"><h2>Telegram</h2><span class="badge" id="tgStatus">Checking connection</span></div><p class="source-note">Paper trades and minute-by-minute market updates.</p><a class="button" href="https://t.me/DesiBTCautotraderbot" target="_blank" rel="noopener noreferrer" style="margin-top:12px">Join on Telegram</a><p class="source-note">Tap Start to subscribe · /stop to unsubscribe</p><div class="admin-only" style="margin-top:14px"><label>Bot token (admin only)<input id="tgToken" type="password" autocomplete="off" placeholder="BotFather token"></label><button id="tgCode" style="margin-top:8px">Activate bot</button><p class="source-note" id="tgResult"></p></div></section>
-<section class="card section"><h2>Entry checks</h2><p class="source-note" id="logic"></p><div id="checks"></div><p id="actionReason" class="source-note"></p><div class="data" id="position"></div><button class="admin-only" id="testOrder" style="margin-top:14px">Test paper buy &amp; sell</button><p class="source-note admin-only" id="testOutput" role="status">Isolated test at one price. Your balance and trade log stay unchanged.</p></section>
-<section class="card section admin-only"><h2>Simulation settings</h2><form id="settings">
+<p id="intelNote" class="source-note">Funding, basis and put/call ratios describe positioning and can diverge from price direction. No derivatives execution.</p></section></div><div id="panel-strategy" role="tabpanel" aria-labelledby="tab-strategy" class="tabPanel " hidden><div class="twoUp"><section class="card section"><h2>Entry checks</h2><p class="source-note" id="logic"></p><div id="checks"></div><p id="actionReason" class="source-note"></p><div class="data" id="position"></div><button class="admin-only" id="testOrder" style="margin-top:14px">Test paper buy &amp; sell</button><p class="source-note admin-only" id="testOutput" role="status">Isolated test at one price. Your balance and trade log stay unchanged.</p></section><section class="card"><div class="row between"><h2>Strategy indicators</h2><small id="signal-time">Signal candle —</small></div><div class="data" id="indicators"></div></section></div></div><div id="panel-trades" role="tabpanel" aria-labelledby="tab-trades" class="tabPanel " hidden><section class="card"><div class="row between"><h2>Trade log</h2><a class="button" href="/api/trades.csv">Export CSV</a></div><div class="toolbar"><label>Side <select id="tradeFilter"><option value="all">All trades</option><option value="BUY">Buys</option><option value="SELL">Sells</option></select></label><label>Rows <select id="tradeLimit"><option>10</option><option selected>25</option><option>50</option><option>100</option></select></label><small id="tradeCount"></small></div><div class="tablewrap"><table><thead><tr><th>Time (local)</th><th>Side</th><th>Price (₹)</th><th>BTC</th><th>Fee (₹)</th><th>Realized P&L (₹)</th><th>Reason</th></tr></thead><tbody id="trades"></tbody></table></div></section><section class="card section"><div class="row between"><h2>Portfolio history</h2><small>Marked equity · INR</small></div><canvas class="chart" id="equityChart" aria-label="Portfolio equity chart"></canvas></section></div><div id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" class="tabPanel " hidden><section class="card"><div class="row between"><h2>Activity log</h2><small id="log-count">Latest events</small></div><div class="toolbar"><label>Filter <select id="eventFilter"><option value="all">All activity</option><option>TRADE</option><option>SIGNAL</option><option>HOLD</option><option>DATA</option><option>CONTROL</option><option>RISK</option><option>ERROR</option></select></label><label>Rows <select id="eventLimit"><option>10</option><option selected>25</option><option>50</option><option>100</option></select></label></div><div class="log-list" id="activity" role="log" aria-label="Paper trading activity" aria-live="off"><p class="muted">Loading activity…</p></div></section></div><div id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" class="tabPanel admin-only" hidden><div class="twoUp"><section class="card admin-only"><h2>Trading controls</h2><p class="muted" style="margin-top:8px">The worker runs independently of this browser while the server is running.</p><div class="row" style="margin-top:16px"><button class="primary" id="start">Start</button><button id="pause" class="danger">Stop</button></div><div class="status" id="status" role="status"></div><p class="source-note" id="source-note"></p><div class="data"><div><small>Available cash</small><strong id="cash">—</strong></div><div><small>BTC position</small><strong id="qty">—</strong></div></div></section><section class="card section admin-only"><h2>Simulation settings</h2><form id="settings">
 <label>Data feed<select name="mode"><option value="live">Kraken · live BTC/USDT</option><option value="history">Repository BTC CSV · historical replay</option><option value="demo">Synthetic demo</option></select></label>
 <div class="fields"><label>Strategy<select name="strategy"><option value="guarded">Notebook · risk sizing</option><option value="recovery">Band recovery · experimental</option><option value="notebook">Original notebook · adapted</option><option value="breakout">20-bar volume breakout</option><option value="trend">EMA + MACD + RSI</option><option value="ichimoku">Ichimoku + RSI</option></select></label><label>Candle interval<select name="interval"><option>1m</option><option selected>5m</option><option>15m</option><option>1h</option><option>4h</option></select></label>
 <label>Starting capital (₹)<input type="number" name="capital" value="100000" min="1" max="1000000000" step="any" required></label><label>Allocation %<input type="number" name="allocation" value="10" min=".1" max="100" step="any" required></label>
 <label>Stop loss %<input type="number" name="stop" value="2" min=".1" max="99" step="any" required></label><label>Take profit %<input type="number" name="target" value="4" min=".1" max="100" step="any" required></label>
 <label>Fee per side %<input type="number" name="fee" value=".1" min="0" max="5" step="any" required></label><label>Slippage %<input type="number" name="slippage" value=".05" min="0" max="5" step="any" required></label>
 <label>Drawdown halt %<input type="number" name="drawdown" value="10" min=".1" max="99" step="any" required></label></div>
-<button type="submit" id="reset">Apply & reset paper account</button><button type="button" id="backtest">Run backtest</button></form><div class="backresult" id="result" role="status"></div></section>
-</aside></div>
-<section class="card section"><div class="row between"><h2>Activity log</h2><small id="log-count">Latest events</small></div><div class="log-list" id="activity" role="log" aria-label="Paper trading activity" aria-live="off"><p class="muted">Loading activity…</p></div></section>
-<div class="notice">Paper trading only. Repository replay uses actual historical BTC four-hour candles from 2018–2024, not current Bitcoin prices. The adapted notebook strategy removes future-data leakage and uses configured risk controls. Synthetic mode is generated data; live mode is the Kraken public BTC/USDT feed and stops on data errors. Fees and slippage are estimates. Stop pauses order simulation; Start resumes.</div>
+<button type="submit" id="reset">Apply & reset paper account</button><button type="button" id="backtest">Run backtest</button></form><div class="backresult" id="result" role="status"></div></section></div><section class="card section"><h2>Telegram configuration</h2><div><label>Bot token (admin only)<input id="tgToken" type="password" autocomplete="off" placeholder="BotFather token"></label><button id="tgCode" style="margin-top:8px">Activate bot</button><p class="source-note" id="tgResult"></p></div></section></div><details class="disclosure"><summary>Data sources and simulation limitations</summary><p>Kraken spot candles and order book; Deribit derivatives analytics. Prices are approximated in INR using a USDT/INR reference. All fills, fees, P&amp;L and balances are simulated. The original notebook was adapted to avoid future-data leakage. Historical replay uses 2018–2024 four-hour candles; demo data is synthetic. Deribit open interest is delayed. Past results do not predict future returns.</p></details>
 
 <footer>Research simulator · Returns are not predictions · 5-second historical replay / 30-second live polling / completed candle signals</footer>
 </main><script>
@@ -122,10 +165,13 @@ const admin=document.body.dataset.view==='admin';
 $('tgCode').onclick=async()=>{$('tgCode').disabled=true;try{await api('/api/telegram-token',{token:$('tgToken').value});write('tgResult','Bot verified. Save the token in Render for automatic reconnection.');await refresh()}catch(e){write('tgResult',e.message)}finally{$('tgToken').value='';$('tgCode').disabled=false}};
 function apply(s){
 const reload=!current||current.mode!==s.mode||!!current.error!==!!s.error||!current.fx&&s.fx;
-current=s;if(reload){loadBook();loadIntel();}
+current=s;updateRange();if(reload){loadBook();loadIntel();}
+write('runState',s.error?'Feed unavailable':s.running?'Running':'Stopped');
+write('quickRsi',num(s.indicators.rsi,1));write('quickQty',num(s.summary.qty,8));
+write('quickReason',s.error?'Data feed unavailable':s.running?'Signal: '+s.decision+' · '+(s.summary.qty?'Position open':'Waiting for eligible entry'):'Paper simulation paused');
 $('signal').dataset.side=s.decision;
 write('desk',s.interval+' · '+form.elements.strategy.querySelector('option[value="'+s.settings.strategy+'"]')?.textContent);
-write('tradeState',!s.running?'Paused · Press Start to resume paper execution.':s.error?'Price feed unavailable · trading suspended':s.summary.qty?'Long '+num(s.summary.qty,8)+' BTC · Stop ₹'+num(s.summary.stop_price)+' · Target ₹'+num(s.summary.target_price):s.decision==='SELL'?'No BTC held · SELL only closes an existing position. Waiting for a BUY signal.':s.decision==='HOLD'?'No open position · Waiting for entry conditions on a completed candle.':'BUY signal · Check the activity log for the fill or risk decision.');
+write('tradeState',!s.running?'Paper simulation paused.':s.error?'Price feed unavailable · trading suspended':s.summary.qty?'Long '+num(s.summary.qty,8)+' BTC · Stop ₹'+num(s.summary.stop_price)+' · Target ₹'+num(s.summary.target_price):s.decision==='SELL'?'No BTC held · SELL only closes an existing position. Waiting for a BUY signal.':s.decision==='HOLD'?'No open position · Waiting for entry conditions on a completed candle.':'BUY signal · Check the activity log for the fill or risk decision.');
 
 const linked=admin?s.public_telegram_linked:s.telegram.linked;
 write('tgStatus',linked?'Telegram is linked':'Bot not connected');
@@ -133,13 +179,17 @@ showExecution(s);const m=s.summary;write('feed',s.mode==='history'?'HISTORICAL R
 if(!initialized){for(let [k,v] of Object.entries(s.settings)){if(form.elements[k])form.elements[k].value=['capital','strategy'].includes(k)?v:Number((v*100).toFixed(8))}form.elements.mode.value=s.mode;form.elements.interval.value=s.interval;syncInterval();initialized=true}
 const labels={ema12:'EMA 12',ema26:'EMA 26',rsi:'RSI',macd:'MACD',macd_signal:'MACD signal',tenkan:'Tenkan',kijun:'Kijun',cloud_top:'Cloud top',cloud_bottom:'Cloud bottom',bollinger_upper:'Bollinger upper',bollinger_lower:'Bollinger lower',atr:'ATR',volume_ratio:'Volume ratio'};
 $('indicators').replaceChildren();for(const [k,label] of Object.entries(labels)){let box=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('strong');small.textContent=label;strong.textContent=num(s.indicators[k]);box.append(small,strong);$('indicators').append(box)}
-$('trades').replaceChildren();if(!s.trades.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.textContent='No fills yet. See Entry checks for the current decision.';tr.append(td);$('trades').append(tr)}else for(const t of [...s.trades].reverse()){const tr=document.createElement('tr');[new Date(t.time).toLocaleString(),t.side,num(t.price),num(t.qty,8),num(t.fee),num(t.pnl),t.reason].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===1)td.className=t.side==='BUY'?'green':'red';tr.append(td)});$('trades').append(tr)}renderLogs(s.events||[]);draw()}
-function renderLogs(events){const panel=$('activity');write('log-count',events.length+' recent events');panel.replaceChildren();if(!events.length){const p=document.createElement('p');p.className='muted';p.textContent='No events yet';panel.append(p);return}for(const e of [...events].reverse()){const row=document.createElement('div'),time=document.createElement('span'),kind=document.createElement('span'),message=document.createElement('span');row.className='log-entry '+e.kind;time.className='log-time';kind.className='log-kind';message.className='log-message';time.textContent=new Date(e.time).toLocaleString();kind.textContent=e.kind;message.textContent=e.message;row.append(time,kind,message);panel.append(row)}}
+renderTrades(s.trades);renderLogs(s.events||[]);draw()}
+function renderTrades(trades){
+ const filter=$('tradeFilter').value,filtered=trades.filter(t=>filter==='all'||t.side===filter),rows=filtered.slice(-Number($('tradeLimit').value)).reverse();
+ write('tradeCount',rows.length+' of '+filtered.length+' recent fills');
+ $('trades').replaceChildren();if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.textContent='No fills yet. See Entry checks for the current decision.';tr.append(td);$('trades').append(tr)}else for(const t of rows){const tr=document.createElement('tr');[new Date(t.time).toLocaleString(),t.side,num(t.price),num(t.qty,8),num(t.fee),num(t.pnl),t.reason].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===1)td.className=t.side==='BUY'?'green':'red';tr.append(td)});$('trades').append(tr)}}
+function renderLogs(events){const panel=$('activity'),filter=$('eventFilter').value;events=events.filter(e=>filter==='all'||e.kind===filter).slice(-Number($('eventLimit').value));write('log-count',events.length+' recent events');panel.replaceChildren();if(!events.length){const p=document.createElement('p');p.className='muted';p.textContent='No events yet';panel.append(p);return}for(const e of [...events].reverse()){const row=document.createElement('div'),time=document.createElement('span'),kind=document.createElement('span'),message=document.createElement('span');row.className='log-entry '+e.kind;time.className='log-time';kind.className='log-kind';message.className='log-message';time.textContent=new Date(e.time).toLocaleString();kind.textContent=e.kind;message.textContent=e.message;row.append(time,kind,message);panel.append(row)}}
 let hoverIndex=null,chartGeom=null;
 function candleChart(candles,trades){
  const el=$('marketChart'),r=el.getBoundingClientRect(),d=window.devicePixelRatio||1,w=r.width,h=r.height;
  el.width=Math.max(1,Math.round(w*d));el.height=Math.max(1,Math.round(h*d));const c=el.getContext('2d');c.scale(d,d);
- const bars=candles.slice(-Number($('chartRange').value)),left=12,right=w<420?79:92,top=14,bottom=34,volHeight=44,priceBottom=h-bottom-volHeight-10;
+ const n=Number($('chartRange').value),offset=Number($('chartOffset')?.value||0),end=Math.max(0,candles.length-offset),bars=candles.slice(Math.max(0,end-n),end),left=12,right=w<420?79:92,top=14,bottom=34,volHeight=44,priceBottom=h-bottom-volHeight-10;
  if(!bars.length){c.font='13px system-ui';c.fillStyle='#64748b';c.textAlign='center';c.fillText('Waiting for market candles',w/2,h/2);write('ohlc','OHLC —');chartGeom=null;return}
  const step=current.interval==='1m'?60000:current.interval==='5m'?300000:current.interval==='15m'?900000:current.interval==='1h'?3600000:14400000;
  const lookup=new Map(bars.map((b,i)=>[b.time,i]));
@@ -150,14 +200,14 @@ function candleChart(candles,trades){
  if(overlay==='ema'){
  for(const [period,color] of [[12,'#2563a8'],[26,'#8b5bad']]){
  let avg=candles[0].close;
- lines.push([candles.map(b=>avg+=(b.close-avg)*2/(period+1)).slice(-bars.length),color])
+ lines.push([candles.map(b=>avg+=(b.close-avg)*2/(period+1)).slice(end-bars.length,end),color])
  }}
  if(overlay==='bands'){
  for(const sign of [-1,1])lines.push([candles.map((b,i)=>{
  if(i<19)return null;
  const p=candles.slice(i-19,i+1).map(t=>t.close),mean=p.reduce((a,b)=>a+b)/20;
  return mean+sign*2*Math.sqrt(p.reduce((a,b)=>a+(b-mean)**2,0)/20)
- }).slice(-bars.length),'#477eaa'])
+ }).slice(end-bars.length,end),'#477eaa'])
  }
  const allPrices=bars.flatMap(b=>[b.low,b.high]).concat(markers.map(m=>m.t.price),...lines.map(l=>l[0].filter(Number.isFinite)));let lo=Math.min(...allPrices),hi=Math.max(...allPrices);let padding=Math.max((hi-lo)*.065,hi*.00008);lo-=padding;hi+=padding;
  const bw=(w-left-right)/bars.length,x=i=>left+(i+.5)*bw,y=p=>top+(hi-p)/(hi-lo)*(priceBottom-top);
@@ -180,8 +230,8 @@ function candleChart(candles,trades){
 }
 $('marketChart').addEventListener('pointermove',e=>{if(!chartGeom||!current)return;const r=$('marketChart').getBoundingClientRect();hoverIndex=Math.floor((e.clientX-r.left-chartGeom.left)/chartGeom.bw);candleChart(current.candles,current.trades)});
 $('marketChart').addEventListener('pointerleave',()=>{hoverIndex=null;if(current)candleChart(current.candles,current.trades)});
-$('chartRange').onchange=()=>{hoverIndex=null;draw()};
-function draw(){if(current){candleChart(current.candles,current.trades);chart('equityChart',current.equity.map(x=>x.value),'#138467')}}
+
+function draw(){if(current){if(view==='overview')candleChart(current.candles,current.trades);if(view==='trades')chart('equityChart',current.equity.map(x=>x.value),'#138467')}}
 async function api(path,payload){const options=payload?{method:'POST',headers:{'Content-Type':'application/json','X-Paper-Trader':'1'},body:JSON.stringify(payload)}:{};const r=await fetch(path,options),data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data}
 function syncInterval(){let historical=form.elements.mode.value==='history';if(historical)form.elements.interval.value='4h';form.elements.interval.disabled=historical}
 form.elements.mode.onchange=syncInterval;
@@ -227,10 +277,10 @@ function metricGroup(id,pairs){const panel=$(id);panel.replaceChildren();for(con
 async function loadIntel(){
  if(intelBusy)return;intelBusy=true;
  try{
- if(current?.mode!=='live'){write('intelStamp','Live feed only');for(const id of ['trendMetrics','futureMetrics','optionMetrics'])metricGroup(id,[]);return}
+ if(current?.mode!=='live'){write('trend15','—');write('trend60','—');write('intelStamp','Live feed only');for(const id of ['trendMetrics','futureMetrics','optionMetrics'])metricGroup(id,[]);return}
  const d=await api('/api/analytics'),f=d.futures||{},o=d.options||{};
  write('intelStamp',new Date(d.fetched).toLocaleTimeString()+' · refresh 60s');
- metricGroup('trendMetrics',['15m','1h'].map(k=>[k+' EMA trend',d[k]?.direction?d[k].direction+' · '+pct(d[k].ema_gap_pct):'Unavailable']));
+ write('trend15',d['15m']?.direction||'Unavailable');write('trend60',d['1h']?.direction||'Unavailable');metricGroup('trendMetrics',['15m','1h'].map(k=>[k+' EMA trend',d[k]?.direction?d[k].direction+' · '+pct(d[k].ema_gap_pct):'Unavailable']));
  metricGroup('futureMetrics',f.error?[['Feed status','Unavailable']]:[
  ['Mark (USD)','$'+num(f.mark_usd)],['Index (USD)','$'+num(f.index_usd)],['8h funding',f.funding_8h==null?'—':num(f.funding_8h*100,4)+'%'],
  ['Open interest (USD · 8h delay)','$'+num(f.open_interest_usd,0)],['Basis',pct(f.basis_pct)]]);
@@ -238,7 +288,7 @@ async function loadIntel(){
  ['Put/call 24h volume',num(o.put_call_volume)],['Put/call OI · 8h delay',num(o.put_call_oi)],
  ['Option contracts',num(o.contracts,0)],['Highest-volume call',o.instrument||'—'],
  ['Implied volatility',pct(o.mark_iv)],...['delta','gamma','theta','vega'].map(k=>[k+' · selected call',num(o.greeks?.[k],4)])]);
- }catch(e){write('intelStamp','Analytics unavailable');for(const id of ['trendMetrics','futureMetrics','optionMetrics'])metricGroup(id,[])}
+ }catch(e){write('trend15','Unavailable');write('trend60','Unavailable');write('intelStamp','Analytics unavailable');for(const id of ['trendMetrics','futureMetrics','optionMetrics'])metricGroup(id,[])}
  finally{intelBusy=false}
 }
 function heatUpdate(d){
@@ -260,9 +310,68 @@ function heatUpdate(d){
 setInterval(loadIntel,60000);
 
 setInterval(loadBook,10000);
-$('overlays').onchange=draw;
+
 $('expand').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await $('chartPanel').requestFullscreen()};
 $('expand').hidden=!document.fullscreenEnabled;
 document.addEventListener('fullscreenchange',()=>{write('expand',document.fullscreenElement?'Exit full screen':'Full screen');draw()});
+let view='overview',prefs={compact:false,kpis:true,side:true,height:'auto',defaultTab:'overview',range:70,overlay:'ema'};
+const defaultPrefs={...prefs};
+try{const saved=JSON.parse(localStorage.getItem('btc-dashboard-v2')||'{}');if(saved&&typeof saved==='object')prefs={...prefs,...saved}}catch(e){}
+const tabs=[...document.querySelectorAll('[data-tab]')].filter(e=>admin||e.dataset.tab!=='admin');
+function persist(){try{localStorage.setItem('btc-dashboard-v2',JSON.stringify(prefs))}catch(e){}}
+function showView(key,updateHash=true){
+ if(!tabs.some(t=>t.dataset.tab===key))key='overview';
+ view=key;
+ for(const t of tabs){const active=t.dataset.tab===key;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;$('panel-'+t.dataset.tab).hidden=!active;}
+ $('kpiGrid').hidden=!prefs.kpis||view!=='overview';
+ if(updateHash)history.replaceState(null,'','#'+key);
+ if(key==='depth')loadBook();
+ if(key==='derivatives')loadIntel();
+ requestAnimationFrame(draw);
+}
+function applyPrefs(){
+ document.body.classList.toggle('compact',!!prefs.compact);
+ document.body.dataset.height=['short','tall'].includes(prefs.height)?prefs.height:'auto';
+ $('prefCompact').checked=!!prefs.compact;$('prefKpis').checked=!!prefs.kpis;$('prefSide').checked=!!prefs.side;
+ $('prefHeight').value=document.body.dataset.height;$('prefTab').value=prefs.defaultTab;
+ $('overviewSide').hidden=!prefs.side;$('overviewGrid').classList.toggle('noSide',$('overviewSide').hidden);
+ $('kpiGrid').hidden=!prefs.kpis||view!=='overview';
+ $('chartRange').value=Math.max(20,Math.min(100,Number(prefs.range)||70));
+ $('overlays').value=['ema','bands','none'].includes(prefs.overlay)?prefs.overlay:'ema';
+ updateRange();
+}
+function updateRange(){
+ const count=current?.candles?.length||100,range=Number($('chartRange').value);
+ $('chartOffset').max=Math.max(0,count-range);
+ $('chartOffset').value=Math.max(0,Math.min(Number($('chartOffset').value)||0,Number($('chartOffset').max)));
+ write('rangeValue',range);write('offsetValue',$('chartOffset').value);
+ $('liveRange').disabled=Number($('chartOffset').value)===0;
+}
+for(const t of tabs){
+ t.onclick=()=>showView(t.dataset.tab);
+ t.onkeydown=e=>{
+ const n=tabs.indexOf(t),key=e.key;let next;
+ if(key==='ArrowRight')next=tabs[(n+1)%tabs.length];
+ else if(key==='ArrowLeft')next=tabs[(n-1+tabs.length)%tabs.length];
+ else if(key==='Home')next=tabs[0];else if(key==='End')next=tabs.at(-1);
+ if(next){e.preventDefault();showView(next.dataset.tab);next.focus()}
+ };
+}
+for(const b of document.querySelectorAll('[data-jump]'))b.onclick=()=>showView(b.dataset.jump);
+$('customize').onclick=()=>{const el=$('preferences');el.hidden=!el.hidden;$('customize').setAttribute('aria-expanded',String(!el.hidden));};
+for(const [id,key] of [['prefCompact','compact'],['prefKpis','kpis'],['prefSide','side'],['prefHeight','height'],['prefTab','defaultTab']]){
+ $(id).onchange=()=>{prefs[key]=$(id).type==='checkbox'?$(id).checked:$(id).value;persist();applyPrefs();draw()};
+}
+$('resetPrefs').onclick=()=>{prefs={...defaultPrefs};$('chartOffset').value=0;persist();applyPrefs();showView('overview')};
+$('chartRange').oninput=()=>{prefs.range=Number($('chartRange').value);persist();updateRange();hoverIndex=null;draw()};
+$('chartOffset').oninput=()=>{updateRange();hoverIndex=null;draw()};
+$('liveRange').onclick=()=>{$('chartOffset').value=0;updateRange();hoverIndex=null;draw()};
+$('overlays').onchange=()=>{prefs.overlay=$('overlays').value;persist();draw()};
+$('tradeLimit').onchange=$('tradeFilter').onchange=()=>{if(current)renderTrades(current.trades)};
+$('eventLimit').onchange=$('eventFilter').onchange=()=>{if(current)renderLogs(current.events)};
+window.addEventListener('hashchange',()=>showView(location.hash.slice(1),false));
+applyPrefs();
+showView(location.hash.slice(1)||prefs.defaultTab,false);
+
 window.addEventListener('resize',draw);refresh();setInterval(refresh,3000);
 </script></body></html>
