@@ -101,3 +101,17 @@ def inr_rate():
 
 def convert(bar,rate):
     return Candle(bar.time,bar.open*rate,bar.high*rate,bar.low*rate,bar.close*rate,bar.volume)
+
+
+def order_book():
+    """One snapshot of resting BTC/USDT orders, best price first."""
+    raw = next(iter(get('/Depth', {'pair':PAIR,'count':10}).values()))
+    result = {}
+    for side in ('bids','asks'):
+        rows = [[float(r[0]),float(r[1])] for r in raw[side][:10]]
+        if not rows or not all(math.isfinite(v) and v>0 for row in rows for v in row):
+            raise ValueError('Invalid book')
+        result[side] = sorted(rows, reverse=side=='bids')
+    if result['bids'][0][0]>=result['asks'][0][0]:
+        raise ValueError('Crossed book')
+    return dict(**result, fetched=int(time.time()*1000))

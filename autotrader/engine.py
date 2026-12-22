@@ -32,7 +32,7 @@ class Settings:
         if not (1 <= self.capital <= 1e9 and 0 < self.allocation <= 1 and
                 0 < self.stop < 1 and 0 < self.target <= 1 and
                 0 <= self.fee <= .05 and 0 <= self.slippage <= .05 and
-                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook","breakout")):
+                0 < self.drawdown < 1 and self.strategy in ("trend","ichimoku","notebook","breakout","recovery","guarded")):
             raise ValueError("Settings outside supported bounds")
 
 def ema(values, period):
@@ -75,13 +75,24 @@ def signal(candles, strategy="trend"):
     i = indicators(candles)
     if not i: return "HOLD", {}
     p = candles[-1].close
+    if strategy=="recovery":
+        # A dip below the lower band followed by a rebound, or trend resumption.
+        prev=candles[-2].close
+        mid=(i["bollinger_upper"]+i["bollinger_lower"])/2
+        i.update(previous=prev,mid=mid,recent_low=min(b.low for b in candles[-5:]))
+        rebound=i["recent_low"]<=i["bollinger_lower"] and 30<=i["rsi"]<=52
+        trend=i["ema12"]>i["ema26"] and prev<=mid<p and i["rsi"]<68
+        buy=p>prev and p>i["bollinger_lower"] and (rebound or trend)
+        sell=p>=i["bollinger_upper"] or (p<prev and i["rsi"]<30)
+        i.update(rebound=rebound,trend_resume=trend,exit_now=sell)
+        return ("SELL" if sell else "BUY" if buy else "HOLD"),i
     if strategy=="breakout":
         ceiling=max(b.high for b in candles[-21:-1])
         floor=min(b.low for b in candles[-11:-1])
         i.update(ceiling=ceiling,floor=floor)
         buy=p>ceiling and i["ema12"]>i["ema26"] and i["volume_ratio"]>=1
         return ("SELL" if p<floor else "BUY" if buy else "HOLD"),i
-    if strategy == "notebook":
+    if strategy in ("notebook","guarded"):
         # Adapt the original notebook's Tenkan 9 / Kijun 5 / Span B 10.
         # The notebook uses future Chikou data and has an invalid exit expression.
         # Replace the future comparison by a causal close-to-past-close comparison
@@ -121,6 +132,14 @@ class Portfolio:
             last_buy_bar=None,trades=[],equity=[],last_price=None)
     def equity(self, price):
         return self.state["cash"] + self.state["qty"]*price
+    def entry_budget(self,eq):
+        s,c=self.state,self.settings
+        budget=min(s["cash"],eq*c.allocation)
+        if c.strategy=="guarded":
+            # Aim to spend at most 20% of remaining drawdown room at the stop.
+            room=max(0,eq-s["peak"]*(1-c.drawdown))
+            budget=min(budget,.2*room/(c.stop+2*(c.fee+c.slippage)))
+        return budget
     def step(self, price, decision, bar, time, allow_entry=True):
         if not math.isfinite(price) or price<=0: raise ValueError("Invalid price")
         s,c = self.state,self.settings
@@ -147,7 +166,7 @@ class Portfolio:
             s["trades"].append(dict(time=time,side="SELL",price=fill,qty=qty,fee=fee,pnl=pnl,reason=reason))
         elif (allow_entry and not s["qty"] and not s["halted"] and decision=="BUY"
               and s["last_buy_bar"]!=bar):
-            budget=min(s["cash"],eq*c.allocation)
+            budget=self.entry_budget(eq)
             if budget>=1:
                 fill=price*(1+c.slippage)
                 gross=budget/(1+c.fee)

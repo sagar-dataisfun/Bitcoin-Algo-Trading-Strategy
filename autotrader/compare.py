@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 import market
 
 def compare(label,bars):
-    for strategy in ('notebook','trend','ichimoku','breakout'):
-        result=backtest(bars,Settings(capital=100000,strategy=strategy))
+    for strategy in ('notebook','trend','ichimoku','breakout','recovery','guarded'):
+        result=backtest(bars,Settings(capital=100000,strategy=strategy,stop=.05,target=.06,drawdown=.01))
         s=result['summary']
         print(label,strategy,len(bars),s['closed_trades'],round(s['return_pct'],3),round(s['max_drawdown'],3),round(result['benchmark_pct'],3),s['halted'],flush=True)
 if __name__=='__main__':

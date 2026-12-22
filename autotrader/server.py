@@ -13,7 +13,13 @@ ROOT=Path(__file__).resolve().parent
 def explain(strategy,i,close):
     def check(label,a,b):
         return dict(label=label,passed=a>b,values=f"{a:,.2f} > {b:,.2f}")
-    if strategy=="notebook":
+    if strategy=="recovery":
+        return [check("Close above prior close",close,i["previous"]),
+                check("Close above lower band",close,i["bollinger_lower"]),
+                dict(label="Rebound or trend recovery",passed=i["rebound"] or i["trend_resume"],
+                     values="Rebound" if i["rebound"] else "Trend" if i["trend_resume"] else "Waiting"),
+                dict(label="No exit signal",passed=not i["exit_now"],values="Exit" if i["exit_now"] else "Clear")]
+    if strategy in ("notebook","guarded"):
         return [check("Close above 26 bars ago",close,i["prior26"]),check("Close above Span B",close,i["span_b"]),
                 check("Tenkan above Kijun",i["tenkan"],i["kijun"]),check("Alternative entry · RSI above 75",i["rsi"],75)]
     if strategy=="breakout":
@@ -27,6 +33,9 @@ class Service:
     REPLAY_WARMUP=100
     def __init__(self, path):
         self.lock=threading.RLock()
+        self.depth_lock=threading.Lock()
+        self.book=None
+        self.book_next=0
         self.db=sqlite3.connect(path,check_same_thread=False)
         self.db.execute("CREATE TABLE IF NOT EXISTS session_inr (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
         row=self.db.execute("SELECT data FROM session_inr WHERE id=1").fetchone()
@@ -230,6 +239,17 @@ class Service:
                     self.error=str(e)[:300]
                     self.log("ERROR",f"{self.source()} {self.error}; no new paper trade.")
                     self.save()
+    def depth(self):
+        # Independent of portfolio locking and the trading loop.
+        with self.depth_lock:
+            if time.monotonic()>=self.book_next:
+                try:
+                    self.book=market.order_book()
+                except Exception:
+                    self.book=None
+                self.book_next=time.monotonic()+10
+            return self.book or dict(error="Kraken depth unavailable")
+
     def loop(self):
         while not self.stop_event.is_set():
             self.wake.clear()
@@ -243,7 +263,7 @@ class Service:
                 t=self.candles[-1]["time"] if self.candles else int(time.time()*1000)
                 equity=[dict(time=t,value=summary["equity"])]
             state=self.portfolio.state
-            summary.update(fills=len(state["trades"]),unrealized=summary["pnl"]-summary["realized"],
+            summary.update(entry_budget=self.portfolio.entry_budget(summary["equity"]),fills=len(state["trades"]),unrealized=summary["pnl"]-summary["realized"],
                            stop_price=state["entry"]*(1-self.settings.stop),target_price=state["entry"]*(1+self.settings.target))
             return dict(telegram=self.alerts.status(),currency="INR",fx=self.fx,checks=self.checks,running=self.running,mode=self.mode,interval=self.interval,
                         status=self.market_status,error=self.error,last_update=self.last_update,feed_stale=bool(self.error),
@@ -286,6 +306,7 @@ def handler(service, password=None, username="trader"):
                 return
             if path=="/":
                 self.reply((ROOT/"dashboard.html").read_bytes(),mime="text/html; charset=utf-8")
+            elif path=="/api/depth": self.reply(service.depth())
             elif path=="/api/status": self.reply(service.status())
             elif path=="/health": self.reply({"ok":True,"paper_only":True})
             elif path=="/api/trades.csv":
