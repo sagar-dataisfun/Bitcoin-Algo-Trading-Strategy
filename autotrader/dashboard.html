@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BTC AutoTrader</title>
 <style>
-:root{color-scheme:dark;--bg:#0b111b;--panel:#141d2b;--border:#283346;--muted:#95a4b8;--text:#f4f7fb;--gold:#f3af40;--green:#48d7a0;--red:#ff7a88}*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--text)}main{max-width:1320px;margin:auto;padding:24px}header{display:flex;align-items:center;gap:10px;margin-bottom:28px}h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-.7px}h2{font-size:17px}h3{font-size:15px}small,.muted,label{color:var(--muted)}.logo{background:var(--gold);color:#152030;border-radius:50%;display:grid;place-items:center;width:42px;height:42px;font-size:26px;font-weight:bold}.spacer{flex:1}.badge{padding:7px 12px;background:#303528;color:#f9ca73;border:1px solid #535037;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;min-width:0}.metric{font-size:28px;font-weight:650;letter-spacing:-.8px;margin:9px 0 4px;overflow-wrap:anywhere}.green{color:var(--green)}.red{color:var(--red)}.columns{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin:14px 0}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}.chart{width:100%;height:235px;display:block;margin-top:12px}.section{margin:14px 0}.data{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:16px}.data div{background:#101824;padding:12px;border-radius:8px}.data strong{display:block;margin-top:5px;font-size:16px}button,a.button{border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-weight:650;color:var(--text);background:#202c3d;cursor:pointer;text-decoration:none;font:inherit}button.primary{background:#ecc06d;color:#1b2230;border-color:#ecc06d;font-weight:700}button:disabled{opacity:.45;cursor:not-allowed}button.danger{color:var(--red)}form{display:grid;gap:12px;margin-top:14px}label{display:flex;flex-direction:column;gap:5px;font-size:12px}input,select{width:100%;min-width:0;padding:9px 10px;border-radius:7px;background:#0d1624;border:1px solid #364156;color:var(--text);font:inherit}input:focus,select:focus{outline:2px solid var(--gold)}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.notice{margin:14px 0;padding:12px 16px;border:1px solid #4c4535;background:#29251e;color:#f2cf91;border-radius:9px;line-height:1.5}.status{min-height:22px;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:15px;white-space:nowrap}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--border)}th{font-size:12px;color:var(--muted);font-weight:550}td{font-variant-numeric:tabular-nums}.tabs{display:flex;gap:8px}.hidden{display:none}.backresult{margin-top:12px}.backresult p{margin:8px 0}.error{color:var(--red)}footer{padding:16px 0;color:var(--muted);font-size:12px}@media(max-width:780px){main{padding:14px}.grid{grid-template-columns:1fr 1fr}.columns{grid-template-columns:1fr}.card{padding:14px}.metric{font-size:23px}header{flex-wrap:wrap}.badge{margin-left:auto}}@media(max-width:360px){.grid,.fields{grid-template-columns:1fr}}
+:root{color-scheme:dark;--bg:#0b111b;--panel:#141d2b;--border:#283346;--muted:#64748b;--text:#f4f7fb;--gold:#374151;--green:#138467;--red:#c44153}*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--text)}main{max-width:1320px;margin:auto;padding:24px}header{display:flex;align-items:center;gap:10px;margin-bottom:28px}h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-.7px}h2{font-size:17px}h3{font-size:15px}small,.muted,label{color:var(--muted)}.logo{background:var(--gold);color:#152030;border-radius:50%;display:grid;place-items:center;width:42px;height:42px;font-size:26px;font-weight:bold}.spacer{flex:1}.badge{padding:7px 12px;background:#303528;color:#f9ca73;border:1px solid #535037;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;min-width:0}.metric{font-size:28px;font-weight:650;letter-spacing:-.8px;margin:9px 0 4px;overflow-wrap:anywhere}.green{color:var(--green)}.red{color:var(--red)}.columns{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin:14px 0}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}.chart{width:100%;height:235px;display:block;margin-top:12px}.section{margin:14px 0}.data{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:16px}.data div{background:#ffffff;padding:12px;border-radius:8px}.data strong{display:block;margin-top:5px;font-size:16px}button,a.button{border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-weight:650;color:var(--text);background:#202c3d;cursor:pointer;text-decoration:none;font:inherit}button.primary{background:#ecc06d;color:#1b2230;border-color:#ecc06d;font-weight:700}button:disabled{opacity:.45;cursor:not-allowed}button.danger{color:var(--red)}form{display:grid;gap:12px;margin-top:14px}label{display:flex;flex-direction:column;gap:5px;font-size:12px}input,select{width:100%;min-width:0;padding:9px 10px;border-radius:7px;background:#0d1624;border:1px solid #364156;color:var(--text);font:inherit}input:focus,select:focus{outline:2px solid var(--gold)}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.notice{margin:14px 0;padding:12px 16px;border:1px solid #4c4535;background:#29251e;color:#f2cf91;border-radius:9px;line-height:1.5}.status{min-height:22px;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:15px;white-space:nowrap}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--border)}th{font-size:12px;color:var(--muted);font-weight:550}td{font-variant-numeric:tabular-nums}.tabs{display:flex;gap:8px}.hidden{display:none}.backresult{margin-top:12px}.backresult p{margin:8px 0}.error{color:var(--red)}footer{padding:16px 0;color:var(--muted);font-size:12px}@media(max-width:780px){main{padding:14px}.grid{grid-template-columns:1fr 1fr}.columns{grid-template-columns:1fr}.card{padding:14px}.metric{font-size:23px}header{flex-wrap:wrap}.badge{margin-left:auto}}@media(max-width:360px){.grid,.fields{grid-template-columns:1fr}}
 .log-list{max-height:300px;overflow:auto;margin-top:14px;border-top:1px solid var(--border)}.log-entry{display:grid;grid-template-columns:155px 85px 1fr;gap:12px;padding:10px 4px;border-bottom:1px solid var(--border);font-size:12px;line-height:1.5}.log-kind{font-weight:700;color:var(--gold)}.log-entry.TRADE .log-kind{color:var(--green)}.log-entry.ERROR .log-kind,.log-entry.RISK .log-kind{color:var(--red)}.log-message{overflow-wrap:anywhere}.log-time{color:var(--muted);font-variant-numeric:tabular-nums}.source-note{margin-top:10px;color:var(--muted);font-size:12px}@media(max-width:620px){.log-entry{grid-template-columns:1fr 85px}.log-message{grid-column:1/-1}}
 .market-chart{height:355px;cursor:crosshair}.chart-tools{margin-top:10px;gap:8px}.chart-tools .row{gap:10px}.legend-item{font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.swatch{width:9px;height:13px;border-radius:2px;display:inline-block}.up{background:var(--green)}.down{background:var(--red)}.mark{width:17px;height:17px;display:inline-grid;place-items:center;border-radius:50%;font-size:10px;font-style:normal;font-weight:800;color:#0b111b}.buy{background:var(--green)}.sell{background:var(--red)}.chart-range{flex-direction:row;align-items:center}.chart-range select{width:auto;font-size:12px;padding:6px}.ohlc{font:12px system-ui;color:var(--muted);margin-top:12px;line-height:1.5;min-height:20px}@media(max-width:780px){.market-chart{height:285px}}
 #checks>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px}#checks span:last-child{text-align:right;font-variant-numeric:tabular-nums}.columns>div,.columns>aside{min-width:0}#position strong{font-size:13px}#actionReason{color:#f9ca73}#testOutput{line-height:1.55}:root{--bg:#080f17;--panel:#101b27;--border:#233347;--muted:#9eb0c6;--gold:#ffbb59}
@@ -23,8 +23,38 @@ h2{letter-spacing:-.35px;font-size:16px}.metric{font-size:clamp(18px,2.1vw,30px)
 #tradeState{margin-top:12px;padding:10px 14px;background:#0b1520;border-left:3px solid var(--gold);font-size:13px;line-height:1.55}
 @media(max-width:1000px){.columns{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:550px){main{padding:10px}.card{padding:12px}.grid{gap:8px}.bookrow{font-size:10px}.bookrow span,.bookrow small{padding:4px 1px}#marketChart{height:295px}h1{font-size:20px}.metric{font-size:17px}.legend-item{font-size:10px}.ohlc{font-size:11px}.grid small{font-size:10px}}
-#heatGrid{display:grid;gap:2px;margin:9px 0}.heatCell{height:8px;border-radius:1px}#tgLink{display:inline-block;margin:10px 0}#optionMetrics strong{overflow-wrap:anywhere}</style></head><body><main>
-<header><div class="logo">₿</div><div><h1>BTC AutoTrader</h1><small>BTC / INR · Live paper-trading dashboard</small></div><div class="spacer"></div><span class="badge">PAPER ONLY</span><span class="badge" id="feed">Paused</span></header>
+#heatGrid{display:grid;gap:2px;margin:9px 0}.heatCell{height:8px;border-radius:1px}#tgLink{display:inline-block;margin:10px 0}#optionMetrics strong{overflow-wrap:anywhere}:root{color-scheme:light;--bg:#f3f4f6;--panel:#fff;--border:#dfe3e8;--muted:#667085;--text:#17212b;--gold:#344054;--green:#137d60;--red:#bc3f50}
+body{background:var(--bg);font-family:Inter,system-ui,-apple-system,sans-serif}
+main{max-width:1480px;padding:24px 28px}
+header{gap:13px;padding-bottom:18px;margin-bottom:20px}
+.logo{border-radius:12px;background:#283343;color:#fff;transform:none}
+.card,.grid .card{background:#fff;box-shadow:0 2px 5px #11182708;border-radius:10px}
+.grid .card>small:first-child,.eyebrow{color:#667085;letter-spacing:.8px}
+.badge,#feed{background:#f4f5f7;color:#475467;border:1px solid #e1e4e8}
+#signal[data-side=BUY]{background:#e9f7f1;color:#137d60;border:#b5e3ce solid 1px}
+#signal[data-side=SELL]{background:#fceef0;color:#b4233e;border:#f1c4ca solid 1px}
+button,a.button{background:white;color:#344054;border:1px solid #cfd5dd;box-shadow:0 1px 2px #10182810}
+button:hover,a.button:hover{background:#eef1f4}
+button.primary{background:#263442;color:white;border-color:#263442}
+button.danger{color:#b4233e;background:white;border-color:#e5bac3}
+button:disabled{opacity:.45}
+input,select{background:white;color:var(--text);border-color:#cfd5dd}
+input:focus,select:focus{outline:2px solid #77869a}
+#tradeState,.notice{background:#f5f6f8;color:#475467;border-color:#dfe3e8}
+#actionReason{color:#475467}
+.data>div{background:#f7f8fa!important;border-color:#e6e8ec!important}
+.log-kind{color:#475467}
+#tgPublic .button{background:#344054;color:white;border:0;display:inline-flex;text-decoration:none;align-items:center}
+#tgPublic{padding:18px}
+#adminLink,.adminBack{font-size:12px;color:#475467;text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:8px 11px;background:white}
+body[data-view=public] .admin-only{display:none!important}
+body[data-view=admin] .public-only{display:none!important}
+.chart-tools{border-top:1px solid #ebedf0;padding-top:12px}
+#chartPanel{padding:22px}
+.heatCell{border-radius:2px}
+@media(max-width:550px){main{padding:10px}#chartPanel{padding:13px}.metric{font-size:18px}.badge{font-size:10px}}
+</style></head><body data-view="public"><main>
+<header><div class="logo">₿</div><div><h1>BTC AutoTrader</h1><small>BTC / INR · Live paper-trading dashboard</small></div><div class="spacer"></div><a class="button public-only" href="https://t.me/DesiBTCautotraderbot" target="_blank" rel="noopener noreferrer">Telegram</a><a id="adminLink" class="public-only" href="/admin">Admin</a><a class="admin-only adminBack" href="/">Public view</a><span class="badge">PAPER ONLY</span><span class="badge" id="feed">Paused</span></header>
 <div class="grid">
 <div class="card"><small>Portfolio equity</small><div class="metric" id="equity">—</div><small>INR · simulated balance</small></div>
 <div class="card"><small>Net P&L</small><div class="metric" id="pnl">—</div><small id="return">—</small></div>
@@ -49,17 +79,10 @@ h2{letter-spacing:-.35px;font-size:16px}.metric{font-size:clamp(18px,2.1vw,30px)
 <section class="card section"><div class="row between"><h2>Portfolio history</h2><small>Marked equity · INR</small></div><canvas class="chart" id="equityChart" aria-label="Portfolio equity chart"></canvas></section>
 <section class="card"><div class="row between"><h2>Strategy indicators</h2><small id="signal-time">Signal candle —</small></div><div class="data" id="indicators"></div></section>
 </div><aside>
-<section class="card"><h2>Trading controls</h2><p class="muted" style="margin-top:8px">The worker runs independently of this browser while the server is running.</p><div class="row" style="margin-top:16px"><button class="primary" id="start">Start</button><button id="pause" class="danger">Stop</button></div><div class="status" id="status" role="status"></div><p class="source-note" id="source-note"></p><div class="data"><div><small>Available cash</small><strong id="cash">—</strong></div><div><small>BTC position</small><strong id="qty">—</strong></div></div></section>
-<section class="card section"><h2>Telegram trade alerts</h2><p class="source-note" id="tgStatus" role="status">Checking configuration…</p><div id="tgSetup" hidden>
-<p class="source-note">Connect @DesiBTCautotraderbot to your private account. Updates every 60 seconds and on every paper fill.</p>
-<label id="tgLabel">BotFather token<input type="password" id="tgToken" autocomplete="off" placeholder="Paste bot token here"></label>
-<button id="tgCode" style="margin-top:10px">Connect Telegram</button>
-<div id="tgForm" hidden><a class="button" id="tgLink" target="_blank" rel="noopener noreferrer">Open Telegram &amp; tap Start</a>
-<p class="source-note">Waiting for your private chat… Leave this page open for up to 10 minutes. It will connect automatically.</p></div>
-<p class="source-note" role="status" id="tgResult"></p></div><p id="tgPersist" class="source-note"></p>
-<button disabled id="tgTest">Send test alert</button></section>
-<section class="card section"><h2>Entry checks</h2><p class="source-note" id="logic"></p><div id="checks"></div><p id="actionReason" class="source-note"></p><div class="data" id="position"></div><button id="testOrder" style="margin-top:14px">Test paper buy &amp; sell</button><p class="source-note" id="testOutput" role="status">Isolated test at one price. Your balance and trade log stay unchanged.</p></section>
-<section class="card section"><h2>Simulation settings</h2><form id="settings">
+<section class="card admin-only"><h2>Trading controls</h2><p class="muted" style="margin-top:8px">The worker runs independently of this browser while the server is running.</p><div class="row" style="margin-top:16px"><button class="primary" id="start">Start</button><button id="pause" class="danger">Stop</button></div><div class="status" id="status" role="status"></div><p class="source-note" id="source-note"></p><div class="data"><div><small>Available cash</small><strong id="cash">—</strong></div><div><small>BTC position</small><strong id="qty">—</strong></div></div></section>
+<section class="card section" id="tgPublic"><div class="row between"><h2>Telegram</h2><span class="badge" id="tgStatus">Checking connection</span></div><p class="source-note">Paper trades and minute-by-minute market updates.</p><a class="button" href="https://t.me/DesiBTCautotraderbot" target="_blank" rel="noopener noreferrer" style="margin-top:12px">Join on Telegram</a><p class="source-note">Tap Start to subscribe · /stop to unsubscribe</p><div class="admin-only" style="margin-top:14px"><label>Bot token (admin only)<input id="tgToken" type="password" autocomplete="off" placeholder="BotFather token"></label><button id="tgCode" style="margin-top:8px">Activate bot</button><p class="source-note" id="tgResult"></p></div></section>
+<section class="card section"><h2>Entry checks</h2><p class="source-note" id="logic"></p><div id="checks"></div><p id="actionReason" class="source-note"></p><div class="data" id="position"></div><button class="admin-only" id="testOrder" style="margin-top:14px">Test paper buy &amp; sell</button><p class="source-note admin-only" id="testOutput" role="status">Isolated test at one price. Your balance and trade log stay unchanged.</p></section>
+<section class="card section admin-only"><h2>Simulation settings</h2><form id="settings">
 <label>Data feed<select name="mode"><option value="live">Kraken · live BTC/USDT</option><option value="history">Repository BTC CSV · historical replay</option><option value="demo">Synthetic demo</option></select></label>
 <div class="fields"><label>Strategy<select name="strategy"><option value="guarded">Notebook · risk sizing</option><option value="recovery">Band recovery · experimental</option><option value="notebook">Original notebook · adapted</option><option value="breakout">20-bar volume breakout</option><option value="trend">EMA + MACD + RSI</option><option value="ichimoku">Ichimoku + RSI</option></select></label><label>Candle interval<select name="interval"><option>1m</option><option selected>5m</option><option>15m</option><option>1h</option><option>4h</option></select></label>
 <label>Starting capital (₹)<input type="number" name="capital" value="100000" min="1" max="1000000000" step="any" required></label><label>Allocation %<input type="number" name="allocation" value="10" min=".1" max="100" step="any" required></label>
@@ -68,7 +91,7 @@ h2{letter-spacing:-.35px;font-size:16px}.metric{font-size:clamp(18px,2.1vw,30px)
 <label>Drawdown halt %<input type="number" name="drawdown" value="10" min=".1" max="99" step="any" required></label></div>
 <button type="submit" id="reset">Apply & reset paper account</button><button type="button" id="backtest">Run backtest</button></form><div class="backresult" id="result" role="status"></div></section>
 </aside></div>
-<section class="card section"><div class="row between"><h2>Activity log</h2><small id="log-count">Latest events</small></div><div class="log-list" id="activity" role="log" aria-label="Trading activity" aria-live="off"><p class="muted">Loading activity…</p></div></section>
+<section class="card section"><div class="row between"><h2>Activity log</h2><small id="log-count">Latest events</small></div><div class="log-list" id="activity" role="log" aria-label="Paper trading activity" aria-live="off"><p class="muted">Loading activity…</p></div></section>
 <div class="notice">Paper trading only. Repository replay uses actual historical BTC four-hour candles from 2018–2024, not current Bitcoin prices. The adapted notebook strategy removes future-data leakage and uses configured risk controls. Synthetic mode is generated data; live mode is the Kraken public BTC/USDT feed and stops on data errors. Fees and slippage are estimates. Stop pauses order simulation; Start resumes.</div>
 
 <footer>Research simulator · Returns are not predictions · 5-second historical replay / 30-second live polling / completed candle signals</footer>
@@ -79,9 +102,9 @@ const pct=n=>n==null?'—':num(n)+'%';
 let current=null,initialized=false,busy=false;
 function write(id,value){$(id).textContent=value}
 function chart(id,values,color){const el=$(id),r=el.getBoundingClientRect(),d=window.devicePixelRatio||1;el.width=Math.max(1,r.width*d);el.height=Math.max(1,r.height*d);const c=el.getContext('2d');c.scale(d,d);const w=r.width,h=r.height,left=12,right=94,top=15,bottom=20;c.clearRect(0,0,w,h);
-if(!values.length){c.fillStyle='#95a4b8';c.font='13px system-ui';c.textAlign='center';c.fillText('Waiting for market data',w/2,h/2);return}if(values.length===1)values=[values[0],values[0]];
+if(!values.length){c.fillStyle='#64748b';c.font='13px system-ui';c.textAlign='center';c.fillText('Waiting for market data',w/2,h/2);return}if(values.length===1)values=[values[0],values[0]];
 let lo=Math.min(...values),hi=Math.max(...values);if(lo===hi){lo*=.999;hi*=1.001;if(lo===hi){lo-=1;hi+=1}}const x=i=>left+i/(values.length-1)*(w-left-right),y=v=>top+(hi-v)/(hi-lo)*(h-top-bottom);
-c.font='11px system-ui';c.textAlign='left';for(let i=0;i<=4;i++){let v=hi-(hi-lo)*i/4,yy=y(v);c.strokeStyle='#293448';c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.fillStyle='#95a4b8';c.fillText(num(v,1),w-right+5,yy+4)}
+c.font='11px system-ui';c.textAlign='left';for(let i=0;i<=4;i++){let v=hi-(hi-lo)*i/4,yy=y(v);c.strokeStyle='#e5e7eb';c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.fillStyle='#64748b';c.fillText(num(v,1),w-right+5,yy+4)}
 c.beginPath();values.forEach((v,i)=>i?c.lineTo(x(i),y(v)):c.moveTo(x(i),y(v)));c.lineTo(x(values.length-1),h-bottom);c.lineTo(left,h-bottom);c.closePath();const g=c.createLinearGradient(0,top,0,h);g.addColorStop(0,color+'40');g.addColorStop(1,color+'00');c.fillStyle=g;c.fill();c.beginPath();values.forEach((v,i)=>i?c.lineTo(x(i),y(v)):c.moveTo(x(i),y(v)));c.strokeStyle=color;c.lineWidth=2;c.stroke()}
 function showExecution(s){
  const m=s.summary;
@@ -95,22 +118,8 @@ function showExecution(s){
  for(const [label,n] of [['Entry',m.entry||null],['Stop',m.stop_price||null],['Target',m.target_price||null],['Realized P&L',m.realized],['Open P&L',m.unrealized],['Entry budget',m.entry_budget]]){let box=document.createElement('div'),a=document.createElement('small'),v=document.createElement('strong');a.textContent=label;v.textContent=n==null?'—':'₹'+num(n);box.append(a,v);pos.append(box)}
 }
 $('testOrder').onclick=async()=>{const button=$('testOrder');button.disabled=true;try{const r=await api('/api/test-fill',{});write('testOutput','Isolated test passed · Buy ₹'+num(r.trades[0].price)+' → Sell ₹'+num(r.trades[1].price)+' · Fees ₹'+num(r.summary.fees)+' · Net ₹'+num(r.summary.pnl)+' · Account unchanged.')}catch(e){write('testOutput',e.message)}finally{button.disabled=false}};
-let pairTimer=null,pairBusy=false,pairUntil=0;
-function stopPair(){clearInterval(pairTimer);pairTimer=null;}
-async function pollPair(){
- if(pairBusy)return;
- if(Date.now()>pairUntil){stopPair();write('tgResult','Pairing expired. Connect again.');$('tgForm').hidden=true;return}
- pairBusy=true;
- try{await api('/api/telegram-identify',{});stopPair();$('tgForm').hidden=true;write('tgResult','Private chat connected. Sending first update…');await refresh()}
- catch(e){write('tgResult',e.message.startsWith('No private match')?'Waiting for you to press Start in Telegram…':e.message)}
- finally{pairBusy=false}
-}
-$('tgCode').onclick=async()=>{stopPair();$('tgCode').disabled=true;try{
- const r=await api('/api/telegram-code',{token:$('tgToken').value});
- $('tgLink').href=r.link;$('tgForm').hidden=false;write('tgResult','Bot verified. Open the link to finish pairing.');
- pairUntil=Date.now()+600000;pairTimer=setInterval(pollPair,4000);
-}catch(e){write('tgResult',e.message)}finally{$('tgCode').disabled=false;$('tgToken').value=''}};
-$('tgTest').onclick=async()=>{ $('tgTest').disabled=true;try{apply(await api('/api/telegram-test',{}))}catch(e){write('tgStatus',e.message);$('tgTest').disabled=false} };
+const admin=document.body.dataset.view==='admin';
+$('tgCode').onclick=async()=>{$('tgCode').disabled=true;try{await api('/api/telegram-token',{token:$('tgToken').value});write('tgResult','Bot verified. Save the token in Render for automatic reconnection.');await refresh()}catch(e){write('tgResult',e.message)}finally{$('tgToken').value='';$('tgCode').disabled=false}};
 function apply(s){
 const reload=!current||current.mode!==s.mode||!!current.error!==!!s.error||!current.fx&&s.fx;
 current=s;if(reload){loadBook();loadIntel();}
@@ -118,10 +127,8 @@ $('signal').dataset.side=s.decision;
 write('desk',s.interval+' · '+form.elements.strategy.querySelector('option[value="'+s.settings.strategy+'"]')?.textContent);
 write('tradeState',!s.running?'Paused · Press Start to resume paper execution.':s.error?'Price feed unavailable · trading suspended':s.summary.qty?'Long '+num(s.summary.qty,8)+' BTC · Stop ₹'+num(s.summary.stop_price)+' · Target ₹'+num(s.summary.target_price):s.decision==='SELL'?'No BTC held · SELL only closes an existing position. Waiting for a BUY signal.':s.decision==='HOLD'?'No open position · Waiting for entry conditions on a completed candle.':'BUY signal · Check the activity log for the fill or risk decision.');
 
-const tg=s.telegram;
-$('tgSetup').hidden=tg.enabled;$('tgLabel').hidden=tg.token_present&&tg.verified;
-write('tgPersist',tg.enabled?(tg.persistent?'Configured in Render.':'Connected for this server session. To survive restarts, save TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID = '+tg.chat_id+' in Render Environment.'):'');$('tgTest').disabled=!tg.enabled;
-write('tgStatus',(tg.enabled?(tg.persistent?'Render settings':'Session only')+' · 60s updates + fills · '+tg.pending+' queued · ':'Off · ')+tg.last);
+const linked=admin?s.public_telegram_linked:s.telegram.linked;
+write('tgStatus',linked?'Telegram is linked':'Bot not connected');
 showExecution(s);const m=s.summary;write('feed',s.mode==='history'?'HISTORICAL REPLAY':s.mode==='live'?(s.error?'LIVE FEED UNAVAILABLE':s.price==null?'CONNECTING TO KRAKEN':'KRAKEN LIVE'):'SYNTHETIC DEMO');write('equity','₹'+num(m.equity));write('pnl',(m.pnl>=0?'+₹':'−₹')+num(Math.abs(m.pnl)));$('pnl').className='metric '+(m.pnl>=0?'green':'red');write('return',pct(m.return_pct)+' total return');write('count',m.fills+' · '+m.closed_trades);write('win','Win rate '+(m.win_rate==null?'Not yet available':pct(m.win_rate)));write('drawdown',pct(m.max_drawdown));write('fees','Fees '+'₹'+num(m.fees));write('cash','₹'+num(m.cash));write('qty',num(m.qty,8));write('price',s.price==null?'—':'₹'+num(s.price));write('signal',s.decision);write('signal-time',s.signal_time?'Signal candle '+new Date(s.signal_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Signal candle —');write('last',s.last_update?(s.feed_stale?'STALE · last update ':'Updated ')+new Date(s.last_update).toLocaleString():'Waiting for live data');write('market-time',s.market_time?'Candle '+new Date(s.market_time).toISOString().replace('T',' ').slice(0,16)+' UTC':'Candle time —');write('source-note',s.replay?'Repository CSV · 4h candles · '+s.replay.cursor.toLocaleString()+' / '+s.replay.total.toLocaleString()+' bars · 1 bar / 5 sec':s.mode==='live'?'Kraken public BTC/USDT · refresh every 30 sec':'Synthetic data · refresh every 30 sec');write('status',s.status+(s.error?' — '+s.error:''));$('status').className='status '+(s.error?'error':'');$('start').disabled=s.running||m.halted;$('pause').disabled=!s.running;$('reset').disabled=s.running;
 if(!initialized){for(let [k,v] of Object.entries(s.settings)){if(form.elements[k])form.elements[k].value=['capital','strategy'].includes(k)?v:Number((v*100).toFixed(8))}form.elements.mode.value=s.mode;form.elements.interval.value=s.interval;syncInterval();initialized=true}
 const labels={ema12:'EMA 12',ema26:'EMA 26',rsi:'RSI',macd:'MACD',macd_signal:'MACD signal',tenkan:'Tenkan',kijun:'Kijun',cloud_top:'Cloud top',cloud_bottom:'Cloud bottom',bollinger_upper:'Bollinger upper',bollinger_lower:'Bollinger lower',atr:'ATR',volume_ratio:'Volume ratio'};
@@ -133,7 +140,7 @@ function candleChart(candles,trades){
  const el=$('marketChart'),r=el.getBoundingClientRect(),d=window.devicePixelRatio||1,w=r.width,h=r.height;
  el.width=Math.max(1,Math.round(w*d));el.height=Math.max(1,Math.round(h*d));const c=el.getContext('2d');c.scale(d,d);
  const bars=candles.slice(-Number($('chartRange').value)),left=12,right=w<420?79:92,top=14,bottom=34,volHeight=44,priceBottom=h-bottom-volHeight-10;
- if(!bars.length){c.font='13px system-ui';c.fillStyle='#95a4b8';c.textAlign='center';c.fillText('Waiting for market candles',w/2,h/2);write('ohlc','OHLC —');chartGeom=null;return}
+ if(!bars.length){c.font='13px system-ui';c.fillStyle='#64748b';c.textAlign='center';c.fillText('Waiting for market candles',w/2,h/2);write('ohlc','OHLC —');chartGeom=null;return}
  const step=current.interval==='1m'?60000:current.interval==='5m'?300000:current.interval==='15m'?900000:current.interval==='1h'?3600000:14400000;
  const lookup=new Map(bars.map((b,i)=>[b.time,i]));
  const markers=[];
@@ -141,7 +148,7 @@ function candleChart(candles,trades){
  const overlay=$('overlays')?.value;
  const lines=[];
  if(overlay==='ema'){
- for(const [period,color] of [[12,'#75d4ff'],[26,'#c19aff']]){
+ for(const [period,color] of [[12,'#2563a8'],[26,'#8b5bad']]){
  let avg=candles[0].close;
  lines.push([candles.map(b=>avg+=(b.close-avg)*2/(period+1)).slice(-bars.length),color])
  }}
@@ -150,23 +157,23 @@ function candleChart(candles,trades){
  if(i<19)return null;
  const p=candles.slice(i-19,i+1).map(t=>t.close),mean=p.reduce((a,b)=>a+b)/20;
  return mean+sign*2*Math.sqrt(p.reduce((a,b)=>a+(b-mean)**2,0)/20)
- }).slice(-bars.length),'#85bafa'])
+ }).slice(-bars.length),'#477eaa'])
  }
  const allPrices=bars.flatMap(b=>[b.low,b.high]).concat(markers.map(m=>m.t.price),...lines.map(l=>l[0].filter(Number.isFinite)));let lo=Math.min(...allPrices),hi=Math.max(...allPrices);let padding=Math.max((hi-lo)*.065,hi*.00008);lo-=padding;hi+=padding;
  const bw=(w-left-right)/bars.length,x=i=>left+(i+.5)*bw,y=p=>top+(hi-p)/(hi-lo)*(priceBottom-top);
  const volumeTop=priceBottom+10,volumeBottom=h-bottom,maxVol=Math.max(1,...bars.map(b=>b.volume));
  c.font='10px system-ui';c.textAlign='left';
- for(let i=0;i<=4;i++){const v=hi-(hi-lo)*i/4,yy=y(v);c.strokeStyle='#293448';c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.fillStyle='#95a4b8';c.fillText(num(v,0),w-right+5,yy+4)}
- for(let i=0;i<bars.length;i++){const b=bars[i],color=b.close>=b.open?'#48d7a0':'#ff7a88',cx=x(i),body=Math.max(1,Math.abs(y(b.open)-y(b.close)));c.strokeStyle=color;c.fillStyle=color;c.lineWidth=1;c.beginPath();c.moveTo(cx,y(b.high));c.lineTo(cx,y(b.low));c.stroke();
+ for(let i=0;i<=4;i++){const v=hi-(hi-lo)*i/4,yy=y(v);c.strokeStyle='#e5e7eb';c.beginPath();c.moveTo(left,yy);c.lineTo(w-right,yy);c.stroke();c.fillStyle='#64748b';c.fillText(num(v,0),w-right+5,yy+4)}
+ for(let i=0;i<bars.length;i++){const b=bars[i],color=b.close>=b.open?'#138467':'#c44153',cx=x(i),body=Math.max(1,Math.abs(y(b.open)-y(b.close)));c.strokeStyle=color;c.fillStyle=color;c.lineWidth=1;c.beginPath();c.moveTo(cx,y(b.high));c.lineTo(cx,y(b.low));c.stroke();
  const bodyWidth=Math.max(1,Math.min(10,bw*.64));c.globalAlpha=b.forming?.55:1;c.fillRect(cx-bodyWidth/2,Math.min(y(b.open),y(b.close)),bodyWidth,body);c.globalAlpha=.42;const vh=(b.volume/maxVol)*(volumeBottom-volumeTop);c.fillRect(cx-bodyWidth/2,volumeBottom-vh,bodyWidth,vh);c.globalAlpha=1}
  for(const [points,color] of lines){c.strokeStyle=color;c.lineWidth=1.45;c.beginPath();let started=false;points.forEach((v,i)=>{if(v!==null){started?c.lineTo(x(i),y(v)):c.moveTo(x(i),y(v));started=true}});c.stroke()}
  // Label the latest traded price and plot fills at their actual simulated fill prices.
- const last=bars.at(-1);c.strokeStyle='#f3af40';c.setLineDash([4,4]);c.beginPath();c.moveTo(left,y(last.close));c.lineTo(w-right,y(last.close));c.stroke();c.setLineDash([]);
- c.fillStyle='#f3af40';c.fillRect(w-right+2,y(last.close)-8,right-3,16);c.fillStyle='#101824';c.font='bold 10px system-ui';c.fillText(num(last.close,1),w-right+5,y(last.close)+3);
- const offsets={};for(const {t,i} of markers){const key=i+':'+t.side,n=offsets[key]||0;offsets[key]=n+1;const cx=x(i),yy=y(t.price),buy=t.side==='BUY',color=buy?'#48d7a0':'#ff7a88',my=Math.min(priceBottom-8,Math.max(top+8,yy+(buy?12+n*13:-12-n*13)));c.strokeStyle=color;c.beginPath();c.moveTo(cx,yy);c.lineTo(cx,my);c.stroke();c.fillStyle=color;c.beginPath();c.arc(cx,my,7,0,Math.PI*2);c.fill();c.fillStyle='#101824';c.textAlign='center';c.font='bold 9px system-ui';c.fillText(buy?'B':'S',cx,my+3)}
- c.fillStyle='#95a4b8';c.font='10px system-ui';const ticks=w>550?5:3;for(let i=0;i<ticks;i++){const idx=Math.round((bars.length-1)*i/(ticks-1)),date=new Date(bars[idx].time),label=current.interval==='4h'?date.toLocaleDateString([], {month:'short',day:'numeric'}):date.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});c.textAlign=i===0?'left':i===ticks-1?'right':'center';c.fillText(label,x(idx),h-10)}
+ const last=bars.at(-1);c.strokeStyle='#374151';c.setLineDash([4,4]);c.beginPath();c.moveTo(left,y(last.close));c.lineTo(w-right,y(last.close));c.stroke();c.setLineDash([]);
+ c.fillStyle='#374151';c.fillRect(w-right+2,y(last.close)-8,right-3,16);c.fillStyle='#ffffff';c.font='bold 10px system-ui';c.fillText(num(last.close,1),w-right+5,y(last.close)+3);
+ const offsets={};for(const {t,i} of markers){const key=i+':'+t.side,n=offsets[key]||0;offsets[key]=n+1;const cx=x(i),yy=y(t.price),buy=t.side==='BUY',color=buy?'#138467':'#c44153',my=Math.min(priceBottom-8,Math.max(top+8,yy+(buy?12+n*13:-12-n*13)));c.strokeStyle=color;c.beginPath();c.moveTo(cx,yy);c.lineTo(cx,my);c.stroke();c.fillStyle=color;c.beginPath();c.arc(cx,my,7,0,Math.PI*2);c.fill();c.fillStyle='#ffffff';c.textAlign='center';c.font='bold 9px system-ui';c.fillText(buy?'B':'S',cx,my+3)}
+ c.fillStyle='#64748b';c.font='10px system-ui';const ticks=w>550?5:3;for(let i=0;i<ticks;i++){const idx=Math.round((bars.length-1)*i/(ticks-1)),date=new Date(bars[idx].time),label=current.interval==='4h'?date.toLocaleDateString([], {month:'short',day:'numeric'}):date.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});c.textAlign=i===0?'left':i===ticks-1?'right':'center';c.fillText(label,x(idx),h-10)}
  const idx=hoverIndex==null?bars.length-1:Math.max(0,Math.min(bars.length-1,hoverIndex)),b=bars[idx];
- if(hoverIndex!=null){c.strokeStyle='#95a4b8';c.setLineDash([3,4]);c.beginPath();c.moveTo(x(idx),top);c.lineTo(x(idx),volumeBottom);c.stroke();c.setLineDash([])}
+ if(hoverIndex!=null){c.strokeStyle='#64748b';c.setLineDash([3,4]);c.beginPath();c.moveTo(x(idx),top);c.lineTo(x(idx),volumeBottom);c.stroke();c.setLineDash([])}
  const fills=markers.filter(m=>m.i===idx).map(m=>m.t.side+' '+num(m.t.price,2)).join(' · ');
  write('ohlc',new Date(b.time).toLocaleString()+(b.forming?' · FORMING':' · CLOSED')+' | O '+num(b.open)+'  H '+num(b.high)+'  L '+num(b.low)+'  C '+num(b.close)+' | Volume '+num(b.volume,3)+(fills?' | Paper fills: '+fills:''));
  chartGeom={left,bw,count:bars.length};
@@ -174,12 +181,12 @@ function candleChart(candles,trades){
 $('marketChart').addEventListener('pointermove',e=>{if(!chartGeom||!current)return;const r=$('marketChart').getBoundingClientRect();hoverIndex=Math.floor((e.clientX-r.left-chartGeom.left)/chartGeom.bw);candleChart(current.candles,current.trades)});
 $('marketChart').addEventListener('pointerleave',()=>{hoverIndex=null;if(current)candleChart(current.candles,current.trades)});
 $('chartRange').onchange=()=>{hoverIndex=null;draw()};
-function draw(){if(current){candleChart(current.candles,current.trades);chart('equityChart',current.equity.map(x=>x.value),'#48d7a0')}}
+function draw(){if(current){candleChart(current.candles,current.trades);chart('equityChart',current.equity.map(x=>x.value),'#138467')}}
 async function api(path,payload){const options=payload?{method:'POST',headers:{'Content-Type':'application/json','X-Paper-Trader':'1'},body:JSON.stringify(payload)}:{};const r=await fetch(path,options),data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data}
 function syncInterval(){let historical=form.elements.mode.value==='history';if(historical)form.elements.interval.value='4h';form.elements.interval.disabled=historical}
 form.elements.mode.onchange=syncInterval;
 function settings(){let v=Object.fromEntries(new FormData(form));if(v.mode==='history')v.interval='4h';let s={capital:Number(v.capital),strategy:v.strategy};for(let k of ['allocation','stop','target','fee','slippage','drawdown'])s[k]=Number(v[k])/100;return {settings:s,mode:v.mode,interval:v.interval}}
-async function refresh(){if(busy)return;try{apply(await api('/api/status'))}catch(e){write('status',e.message)}}
+async function refresh(){if(busy)return;try{apply(await api(admin?'/api/admin/status':'/api/status'))}catch(e){write('status',e.message)}}
 async function control(action){busy=true;try{apply(await api('/api/control',{action}))}catch(e){write('status',e.message)}finally{busy=false}}
 $('start').onclick=()=>control('start');$('pause').onclick=()=>control('pause');
 form.onsubmit=async e=>{e.preventDefault();if(!confirm('Reset simulated balance and erase paper trade history?'))return;busy=true;try{apply(await api('/api/reset',settings()))}catch(e){write('status',e.message)}finally{busy=false}};
@@ -206,7 +213,7 @@ async function loadBook(){
  [buy?.[1],buy?.[0],sell?.[0],sell?.[1]].forEach((v,j)=>{
  const cell=document.createElement('span'),left=j<2,price=j===1||j===2;
  cell.textContent=v==null?'—':price?num(v*fx,0):num(v,5);
- if(price){cell.className=left?'green':'red';cell.style.background='linear-gradient(to '+(left?'left,#39cf9826 ':'right,#f2698026 ')+(100*(left?b:a)/Math.max(bid,ask))+'%,transparent 0)'}
+ if(price){cell.className=left?'green':'red';cell.style.background='linear-gradient(to '+(left?'left,#13846720 ':'right,#c4415320 ')+(100*(left?b:a)/Math.max(bid,ask))+'%,transparent 0)'}
  row.append(cell)});rows.append(row)}
  heatUpdate(d);$('bookBody').hidden=false
  }catch(e){$('bookBody').hidden=true;write('bookInfo',e.message);write('bookStamp','Kraken · unavailable')}
@@ -244,7 +251,7 @@ function heatUpdate(d){
  const el=$('heatGrid');el.replaceChildren();el.style.gridTemplateColumns='repeat(36, minmax(0, 1fr))';
  for(let rank=0;rank<10;rank++)for(let j=0;j<36;j++){
  const v=heat[j]?.values[rank],cell=document.createElement('div');
- cell.className='heatCell';cell.style.background=v==null?'#162331':v>=0?'rgba(55,213,162,'+(.15+.85*v)+')':'rgba(255,100,133,'+(.15-.85*v)+')';
+ cell.className='heatCell';cell.style.background=v==null?'#eef0f3':v>=0?'rgba(55,213,162,'+(.15+.85*v)+')':'rgba(255,100,133,'+(.15-.85*v)+')';
  if(v!=null)cell.title=new Date(heat[j].t).toLocaleTimeString()+' · rank '+(rank+1)+' · imbalance '+num(100*v,1)+'%';
  el.append(cell)
  }

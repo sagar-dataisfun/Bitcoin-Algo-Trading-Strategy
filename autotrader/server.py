@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from engine import Portfolio, Settings, signal, backtest, iso, mark_bar
 from research import load_csv, DEFAULT_CSV
-import market, alerts
+import market, alerts, followers
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT=Path(__file__).resolve().parent
@@ -72,6 +72,7 @@ class Service:
         self.candles=[]
         self.events=saved.get("events",[])[-200:]
         self.alerts=alerts.Alerts(self)
+        self.followers=followers.Followers(self)
         self.stop_event=threading.Event()
         self.wake=threading.Event()
         self.log("SYSTEM","Session loaded; trading stopped. Start runs paper trades only.")
@@ -211,7 +212,9 @@ class Service:
                     new_trades=self.portfolio.state["trades"][count:]
                     for t in new_trades:
                         t["candle_time"]=(snapshot.forming.time if mode=="live" else next_bar.time if mode=="history" else bars[-1].time)
-                        self.alerts.enqueue(alerts.message(t,mode,cfg.strategy))
+                        body=alerts.message(t,mode,cfg.strategy)
+                        self.alerts.enqueue(body)
+                        self.followers.record(body)
                         self.log("TRADE",f"PAPER {t['side']} {t['qty']:.8f} BTC @ {t['price']:,.2f} INR — {t['reason']}; fee {t['fee']:.4f} INR.")
                     if not new_trades:
                         state=self.portfolio.state
@@ -295,6 +298,12 @@ class Service:
 def handler(service, password=None, username="trader"):
     expected = (username+":"+password).encode("utf-8") if password else None
     class Handler(BaseHTTPRequestHandler):
+        def public_status(self):
+            data=service.status()
+            data["telegram"]={"linked": service.followers.ready, "interval_seconds":60}
+            # All balances and fills here are simulated; never expose chat IDs or bot configuration.
+            data["events"]=[e for e in data["events"] if e["kind"]!="TELEGRAM"]
+            return data
         def reply(self,body,status=200,mime="application/json",extra=None):
             raw=body if isinstance(body,bytes) else json.dumps(body,allow_nan=False).encode()
             self.send_response(status)
@@ -320,13 +329,16 @@ def handler(service, password=None, username="trader"):
             return False
         def do_GET(self):
             path=urlparse(self.path).path
-            if path!="/health" and not self.authorized():
-                return
-            if path=="/":
-                self.reply((ROOT/"dashboard.html").read_bytes(),mime="text/html; charset=utf-8")
+            if path=="/admin" or path=="/api/admin/status":
+                if not self.authorized():return
+            if path in ("/","/admin"):
+                html=(ROOT/"dashboard.html").read_text()
+                html=html.replace('data-view="public"', 'data-view="admin"' if path=="/admin" else 'data-view="public"')
+                self.reply(html.encode(),mime="text/html; charset=utf-8")
+            elif path=="/api/admin/status": self.reply(service.status() | {"public_telegram_linked":service.followers.ready})
             elif path=="/api/analytics": self.reply(service.analytics())
             elif path=="/api/depth": self.reply(service.depth())
-            elif path=="/api/status": self.reply(service.status())
+            elif path=="/api/status": self.reply(self.public_status())
             elif path=="/health": self.reply({"ok":True,"paper_only":True})
             elif path=="/api/trades.csv":
                 with service.lock: trades=list(service.portfolio.state["trades"])
@@ -350,10 +362,15 @@ def handler(service, password=None, username="trader"):
                 path=urlparse(self.path).path
                 if path=="/api/control": service.control(payload.get("action"))
                 elif path=="/api/reset": service.reset(payload)
-                elif path=="/api/telegram-code":
-                    return self.reply(service.alerts.prepare(payload.get("token","")))
-                elif path=="/api/telegram-identify":
-                    return self.reply(service.alerts.identify(payload.get("token","")))
+                elif path=="/api/telegram-token":
+                    token=str(payload.get("token","")).strip()
+                    if not __import__("re").fullmatch(r"[0-9]+:[A-Za-z0-9_-]{20,100}",token):raise ValueError("Invalid bot token format")
+                    service.alerts.validate(token)
+                    with service.lock:
+                        service.alerts.token=token
+                        service.alerts.verified=True
+                        service.alerts.last="Bot verified"
+                    return self.reply({"ok":True})
                 elif path=="/api/telegram-test":
                     with service.lock, service.db:
                         if not service.alerts.enabled:
@@ -408,6 +425,7 @@ def main():
     server=ThreadingHTTPServer((args.host,args.port),handler(service,password,username))
     thread=threading.Thread(target=service.loop,daemon=True)
     threading.Thread(target=service.alerts.run,daemon=True).start()
+    threading.Thread(target=service.followers.run,daemon=True).start()
     thread.start()
     print(f"Paper trader: http://{args.host}:{args.port}",flush=True)
     try: server.serve_forever()

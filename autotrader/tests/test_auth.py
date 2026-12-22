@@ -19,13 +19,18 @@ class AuthTests(unittest.TestCase):
         with urlopen(Request(self.base+path,headers=headers),timeout=5) as r:return r.read()
     def test_health_without_auth(self):
         self.assertTrue(json.loads(self.get("/health"))["ok"])
-    def test_dashboard_and_data_require_auth(self):
-        for path in ("/","/api/status","/api/trades.csv"):
+    def test_public_read_and_private_admin(self):
+        self.assertIn(b'data-view="public"',self.get("/"))
+        data=json.loads(self.get("/api/status"))
+        self.assertNotIn("chat_id",data["telegram"])
+        self.assertNotIn("token_present",data["telegram"])
+        self.assertIn(b"time,side,price",self.get("/api/trades.csv"))
+        for path in ("/admin","/api/admin/status"):
             with self.assertRaises(HTTPError) as cm:self.get(path)
             self.assertEqual(cm.exception.code,401)
-        with self.assertRaises(HTTPError) as cm:self.get("/","wrong")
+        with self.assertRaises(HTTPError) as cm:self.get("/admin","wrong")
         self.assertEqual(cm.exception.code,401)
-        self.assertIn(b"BTC AutoTrader",self.get("/","test-long-password"))
+        self.assertIn(b"BTC AutoTrader",self.get("/admin","test-long-password"))
     def test_post_requires_auth(self):
         payload=json.dumps({"action":"start"}).encode()
         headers={"Content-Type":"application/json","X-Paper-Trader":"1"}
